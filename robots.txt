@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /contact-send.php
 
-Sitemap: https://yhackzn.github.io/sitemap.xml
+Sitemap: https://yazan-author.github.io/sitemap.xml
