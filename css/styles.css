@@ -1,0 +1,1280 @@
+/* ============================================================
+   هوية الموقع + نظام مشترك لكل الصفحات
+   ============================================================ */
+/* ============================================================
+   خطوط مخصصة
+   Milan Display — للعناوين (Black 900)
+   Thmanyah Serif Display — للنصوص الفرعية والعادية
+   (الملفات: assets/fonts/ — يضعها المستخدم هنا)
+   ============================================================ */
+@font-face{
+  font-family:'Milan Display';
+  src:url('../assets/fonts/Milan_Titles_Black.otf') format('opentype');
+  font-weight:900;
+  font-style:normal;
+  font-display:block; /* منع وميض الخط القديم عند تغيير الصفحات */
+}
+@font-face{
+  font-family:'thmanyah serif display';
+  src:url('../assets/fonts/thmanyah_serif_display_Light.otf') format('opentype');
+  font-weight:300;
+  font-style:normal;
+  font-display:block; /* منع وميض الخط القديم عند تغيير الصفحات */
+}
+@font-face{
+  font-family:'thmanyah serif display';
+  src:url('../assets/fonts/thmanyah_serif_display_Regular.otf') format('opentype');
+  font-weight:400;
+  font-style:normal;
+  font-display:block; /* منع وميض الخط القديم عند تغيير الصفحات */
+}
+@font-face{
+  font-family:'thmanyah serif display';
+  src:url('../assets/fonts/thmanyah_serif_display_Bold.otf') format('opentype');
+  font-weight:700;
+  font-style:normal;
+  font-display:block; /* منع وميض الخط القديم عند تغيير الصفحات */
+}
+@font-face{
+  font-family:'thmanyah serif display';
+  src:url('../assets/fonts/thmanyah_serif_display_Black.otf') format('opentype');
+  font-weight:900;
+  font-style:normal;
+  font-display:block; /* منع وميض الخط القديم عند تغيير الصفحات */
+}
+
+:root{
+  --bg:#F4EFF3;
+  --surface:#E4DAE5;
+  --card:#FFFFFF;
+  --text:#302A44;
+  --muted:#595273;
+  --border:#B8AFCA;
+  --accent:#595273;
+  --accent-soft:#DDD2E0;
+  --on-accent:#FFFFFF;
+
+  --nav-bg:#302A44;
+  --nav-text:#B8AFCA;
+  --nav-active:#DDD2E0;
+
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s5:48px; --s6:72px;
+  --ease:cubic-bezier(.22,1,.36,1);
+  --slow:420ms;
+}
+
+*{box-sizing:border-box}
+/* قصّ الفائض الأفقي بلا إنشاء حاوية تمرير: حركات الظهور الجانبية
+   تبدأ خارج الحافة قليلاً، فلا يظهر شريط تمرير أفقي أثناءها ولا
+   تنكسر العناصر المثبّتة (sticky) كما يحدث مع overflow-x:hidden. */
+html{scroll-behavior:smooth;overflow-x:clip}
+/* شريط التمرير مخفي تماماً — يبقى التمرير بالعجلة والسحب ولوحة المفاتيح.
+   يُخفى في كروم/إيدج/سفاري (سطر scrollbar) وفي فايرفوكس (scrollbar-width). */
+html{
+  scrollbar-width:none;         /* فايرفوكس */
+  -ms-overflow-style:none;      /* إيدج القديم */
+}
+html::-webkit-scrollbar{width:0;height:0;display:none}
+html::-webkit-scrollbar-track{background:transparent}
+html::-webkit-scrollbar-thumb{background:transparent;border:0}
+
+/* ---------- Lenis: التمرير الناعم (js/smooth-scroll.js) ----------
+   Lenis يضيف .lenis و.lenis-smooth على <html> حين يعمل. نُلغي
+   scroll-behavior الأصلي كي لا يتجادل الاثنان، ونحترم العناصر التي
+   تحتاج تمريراً داخلياً ([data-lenis-prevent]). */
+html.lenis,html.lenis body{height:auto}
+.lenis.lenis-smooth{scroll-behavior:auto!important}
+.lenis.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain}
+.lenis.lenis-stopped{overflow:clip}
+/* وقفة قصيرة عند بطاقة المنارة: قفل تمرير مؤقّت (ثانية ونصف) يمنع
+   العجلة واللمس من تجاوز الهيرو، ثم يُرفع ويعود التمرير طبيعياً. */
+html.hero-holding{overflow:hidden!important;touch-action:none}
+.lenis.lenis-smooth iframe{pointer-events:none}
+body{
+  margin:0;
+  overflow-x:clip;
+  /* مساحة شريط التنقل الثابت انتقلت إلى .site-foot كي يصل لونه لآخر الصفحة */
+  background:var(--bg);
+  color:var(--text);
+  font-family:'thmanyah serif display',Cairo,system-ui,sans-serif;
+  line-height:1.75;
+}
+
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+
+.wrap{max-width:1080px;margin-inline:auto;padding-inline:20px}
+
+/* شريط جانبي محجوز */
+.sidebar{display:none}
+
+/* رأس الصفحة — يبقى في مكانه أثناء النزول (sticky)، ويغيب فقط
+   خلف مشاهد التحريك حيث يضيف header-glass.js الصنف is-held. */
+.site-head{
+  position:sticky;
+  top:0;
+  z-index:68; /* فوق المحتوى، تحت مشهد الكتاب (70) والفيلم (72) */
+  max-width:none;
+  display:flex;align-items:flex-start;justify-content:center;
+  /* فراغ علوي: الكبسولة تعوم ولا تلتصق بحافة الصفحة */
+  padding-block:12px 0;
+  padding-inline:10px; /* نفس هامش شريط التنقل على الجوال */
+  pointer-events:none; /* الكبسولة لا تحجب نقرات المحتوى تحتها */
+  transition:opacity var(--slow) var(--ease),transform var(--slow) var(--ease);
+}
+/* مخفي خلف مشهد تحريك: تلاشٍ خفيف */
+.site-head.is-held{opacity:0;transform:translateY(-18px)}
+/* مخفي لأن القارئ يرجع للأعلى: ينسحب كاملاً فوق حافة الشاشة (مثل شريط التنقل) */
+.site-head.is-away{opacity:0;transform:translateY(calc(-100% - 16px))}
+/* الشعار لا يلتقط نقراً حين يكون الهيدر مخفياً أو داخل مقدمة الرئيسية:
+   الرابط وحده يعيد تفعيل النقر (pointer-events:auto) فيبقى الشريط شفافاً
+   للمحتوى تحته، ولا يبقى هدف نقر غير مرئي. */
+.site-head.is-held .brand-home,
+.site-head.is-away .brand-home,
+html.logo-return .brand-home,
+html.intro-home .site-head .brand-home{pointer-events:none}
+.brand{
+  display:flex;align-items:center;justify-content:flex-start;
+  width:100%;
+  max-width:640px;      /* نفس سقف عرض شريط التنقل */
+  padding:5px 12px;
+}
+/* ---------- شريط الهيدر ----------
+   نفس هندسة شريط التنقل (نفس العرض، وأقصر ارتفاعاً، يعوم منفصلاً
+   عن هيكل الصفحة) — لكن بمادة الزجاج الأصلية:
+   ثلاث طبقات — سطح ورقي شفاف بحدود داخلية وحافة شعرية وظلّ خارجي،
+   بريق شعاعي في ::before، وانكسار خلفي بخريطة إزاحة SVG يبنيها
+   js/header-glass.js. البطاقة الوحيدة المضبوطة هنا هي الانحناء،
+   لأن الشريط أقصر من أن يحمل انحناء الزجاج الافتراضي (40px). */
+.site-head .glass{border-radius:16px}
+.brand-mark{
+  display:grid;place-items:center;width:38px;height:38px;
+  border-radius:12px;background:var(--accent);color:var(--on-accent);
+  font:800 17px 'Space Grotesk',Cairo;
+}
+
+/* رابط الشعار — الشعار وحده يعود بالزائر إلى الرئيسية.
+   .site-head معطّل النقر كلّه (pointer-events:none) كي لا تحجب الكبسولة
+   العريضة المحتوى تحتها؛ هذا الرابط وحده يعيد تفعيله في مساحة الشعار،
+   ويلغي الهوامش الشفافة في ملف الشعار (كانت على img) فيبقى التخطيط
+   والمقاس كما هما بالضبط. */
+.brand-home{
+  display:flex;flex:none;
+  margin:-8px;
+  border-radius:12px;
+  pointer-events:auto;
+  -webkit-tap-highlight-color:transparent;
+  transition:opacity 180ms var(--ease),transform 180ms var(--ease);
+}
+.brand-home:focus-visible{outline:2px solid var(--accent);outline-offset:6px}
+@media (hover:hover) and (pointer:fine){
+  .brand-home:hover{opacity:.82}
+}
+.brand-home:active{transform:scale(.94)}
+
+/* شعار الموقع — داخل شريط الهيدر (الشعار وحده، بدون اسم) */
+.brand-logo{
+  width:48px;height:48px;
+  object-fit:contain; /* يحافظ على نسبة الشعار مهما كان حجم الملف */
+  flex:none;          /* لا يتقلّص على الجوال */
+  margin:0;           /* الهوامش السالبة انتقلت إلى .brand-home */
+}
+
+/* عودة الهيدر (js/header-return.js): الحالة الابتدائية قبل أن تبدأ
+   الحركة — نفس نهاية الإغلاق في النبذة: كبسولة مضغوطة إلى الصفر
+   وشعار خفي، فلا يُرى الهيدر مفتوحاً لحظة واحدة ثم ينغلق ليفتح. */
+html.logo-return .site-head .brand{
+  transform:scaleX(0);opacity:0;transform-origin:50% 50%;
+}
+html.logo-return .site-head .brand-logo{opacity:0}
+
+/* ---------- زجاج الهيدر ----------
+   ثلاث طبقات: سطح شفاف بحدود داخلية وحافة شعرية وظل خارجي،
+   بريق شعاعي في ::before، وانكسار خلفي عبر خريطة إزاحة SVG
+   (يبنيه js/header-glass.js في كروم).
+   فوق الأبيض الشفاف طبقة ورق خفيفة، فيبقى الشعار الداكن مقروءاً
+   حين يمرّ تحته المشهد الداكن أو الفوتر، والزجاج يظل شفافاً. */
+.glass{
+  position:relative;
+  border-radius:40px;
+  color:#fff;
+  /* الطبقة الورقية أولاً (لون)، ثم غشاء أبيض شفاف فوقها */
+  background-color:rgb(244 239 243 / 0.6);
+  background-image:linear-gradient(rgb(255 255 255 / 0.10), rgb(255 255 255 / 0.10));
+  -webkit-backdrop-filter:blur(6px) saturate(160%);
+  backdrop-filter:blur(6px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.6),    /* lit top rim */
+    inset 0 -1px 0 rgb(255 255 255 / 0.15),  /* faint bottom rim */
+    inset 0 0 0 1px rgb(255 255 255 / 0.2),  /* hairline edge */
+    0 10px 30px rgb(0 0 0 / 0.25);           /* lift off the page */
+}
+.glass::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  pointer-events:none;
+  background:radial-gradient(120% 70% at 25% 0%, rgb(255 255 255 / 0.35), transparent 55%);
+}
+.glass > *{position:relative;z-index:1}
+.glass.is-refracting{
+  -webkit-backdrop-filter:url(#lg-refract) blur(1px) saturate(160%);
+  backdrop-filter:url(#lg-refract) blur(1px) saturate(160%);
+}
+
+/* عناصر مشتركة */
+/* Cairo يتجاوز صندوق السطر من الأعلى؛ حشوة علوية تمنع قصّ أعلى الحروف
+   أثناء أنميشن الظهور (المتصفح يرسم العنصر في طبقة مستقلة أثناء الحركة). */
+h1,h2,h3{font-family:'Milan Display','Space Grotesk',Cairo,sans-serif;font-weight:900}
+h1{font-size:clamp(38px,7vw,76px);line-height:1.16;margin:var(--s2) 0;max-width:18ch;padding-top:.16em}
+h1 span{color:var(--accent)}
+h2{font-size:clamp(28px,4vw,44px);margin:0 0 var(--s3)}
+h3{margin:0 0 8px}
+.lead{max-width:58ch;color:var(--muted);font-size:18px}
+p{color:var(--muted)}
+
+.btn{
+  display:inline-flex;margin-top:var(--s3);padding:14px 26px;
+  border:1px solid var(--accent);border-radius:14px;
+  background:var(--accent);color:var(--on-accent);font-weight:700;
+  transition:transform var(--slow) var(--ease),box-shadow var(--slow) var(--ease);
+}
+.btn:hover{transform:translateY(-3px);box-shadow:0 14px 32px #59527333}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:var(--s2)}
+.card{
+  padding:var(--s3);background:var(--card);
+  border:1px solid var(--border);border-radius:18px;
+  box-shadow:0 10px 24px #302A4412; /* فصل السطح عن الخلفية: الفرق بين #FFFFFF و#F4EFF3 = 1.13:1 فقط */
+}
+.card p{margin:0}
+.meta{display:block;color:var(--muted);font-size:13px;margin-bottom:8px}
+
+/* ---------- الرئيسية: مشهد طولي + نص فوقه ---------- */
+.hero{
+  /* طول تمرير الهيرو: 1.8 شاشة (تبقى اللوحة الداخلية مثبّتة أثناءه) */
+  --hero-len:1.8;
+  --hero-pad:max(20px,calc((100vw - 1080px) / 2 + 20px));
+  position:relative;isolation:isolate;overflow:clip;
+  /* بطاقة المنارة بكامل الشاشة: بلا زوايا ولا هوامش جانبية، وتخرج
+     من عرض .wrap إلى حافة النافذة، والنص يصطفّ مع عرض الموقع. */
+  height:calc(var(--hero-len) * 100vh);
+  height:calc(var(--hero-len) * 100lvh);
+  margin-inline:calc(50% - 50vw);
+  border-radius:0;
+  color:#F4EFF3;
+}
+/* اللوحة الظاهرة: تلتصق بأعلى الشاشة طوال طول الهيرو.
+   الحشو والتموضع هنا لا على .hero حتى يبقى المحتوى في منتصف
+   الشاشة المرئية دائماً. */
+.hero__pin{
+  position:sticky;top:0;z-index:0;
+  height:100vh;
+  height:100lvh;
+  overflow:hidden;
+  display:flex;flex-direction:column;justify-content:center;
+  padding:var(--s6) var(--hero-pad);
+  /* احترام حافتَي الأمان أفقياً (جوال أفقي بنتوء) */
+  padding-left:calc(var(--hero-pad) + env(safe-area-inset-left,0px));
+  padding-right:calc(var(--hero-pad) + env(safe-area-inset-right,0px));
+}
+/* لوحة المشهد: تملأ الواجهة (طولية) — مقصوصة من الجوانب، مرئية من الأعلى */
+.hero-art{
+  position:absolute;inset:0;z-index:-2;overflow:hidden;
+  background:linear-gradient(160deg,#24396a 0%,#14244a 48%,#0a1428 100%);
+  /* حركة عمودية مستمرة حتى آخر التمرير: تقريب هادئ + انزياح للأعلى
+     (الخلفية أبطأ من الرسم الأمامي فتتكوّن طبقة عمق) */
+  transform:scale(calc(1.05 + var(--hero-p,0) * .09))
+    translate3d(0,calc((var(--hero-p,0) - .5) * -4.4%),0);
+  will-change:transform;
+}
+.hero-ascii{
+  position:absolute;top:0;right:0;height:100%;
+  display:block;line-height:0;overflow:visible;
+  /* طبقة أمامية أسرع قليلاً من الخلفية: تنزاح صعوداً وتتقرّب قليلاً
+     مع التمرير، فيتحرّك المشهد كطبقات لا كصورة واحدة */
+  transform:translate3d(0,calc((var(--hero-p,0) - .5) * -2.8%),0)
+    scale(calc(1.06 + var(--hero-p,0) * .04));
+  transform-origin:50% 50%;
+  will-change:transform;
+  /* تُكشف بعد أول إطار فعلي (js/hero-ascii.js) لا بمؤقّت أعمى */
+  opacity:0;
+  transition:opacity 700ms var(--ease);
+}
+.hero-art.is-ascii-ready .hero-ascii{opacity:1}
+/* ستارة ضوء/غبار عمودية أمام المشهد وخلف النص: تنساب صعوداً ببطء
+   طوال الهيرو وتزداد وضوحاً نحو النهاية — بلا حافّة وبلا وميض. */
+.hero__pin::after{
+  content:"";
+  position:absolute;
+  inset:-14% 0;
+  z-index:0;
+  pointer-events:none;
+  background:
+    radial-gradient(70% 34% at 28% 30%, rgb(186 205 245 / .13) 0%, rgb(186 205 245 / 0) 70%),
+    linear-gradient(to top,
+      rgb(221 210 224 / 0) 0%,
+      rgb(221 210 224 / .09) 24%,
+      rgb(160 186 235 / .04) 46%,
+      rgb(10 20 40 / 0) 64%,
+      rgb(140 165 225 / .06) 84%,
+      rgb(10 20 40 / 0) 100%);
+  transform:translate3d(0,calc((var(--hero-p,0) - .5) * -14%),0);
+  opacity:calc(.55 + var(--hero-p,0) * .45);
+  will-change:transform,opacity;
+}
+/* حدّا المشهد: أعلى الصورة وأسفلها يذوبان في لون السطح الداكن نفسه.
+   فلما يظهر المشهد من تحت بطاقة غراب (أو يبدأ مشهد الكتاب بالتحميض
+   فوقه) لا تظهر حافة أفقية بين الصورة والسطح — اللون يتغيّر بلا خطّ. */
+.hero-art::before{
+  content:"";
+  position:absolute;
+  inset:0 0 auto;
+  height:18%;
+  z-index:1;
+  pointer-events:none;
+  background:linear-gradient(to bottom,#0a1428 0%,rgb(10 20 40 / 0) 100%);
+}
+.hero-art::after{
+  content:"";
+  position:absolute;
+  inset:auto 0 0;
+  height:22%;
+  pointer-events:none;
+  background:linear-gradient(to bottom,rgb(10 20 40 / 0) 0%,#0a1428 100%);
+}
+/* ستارة داكنة: نص مقروء فوق أي مشهد — تنساب عمودياً مع التمرير
+   فيبقى التعتيم متوازناً مع صعود المشهد */
+.hero-scrim{
+  position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(180deg,#0a142880 0%,#0a142833 40%,#0a142880 100%);
+  background-size:100% 140%;
+  background-position:50% calc(var(--hero-p,0) * 100%);
+}
+.hero-inner{
+  position:relative;z-index:1;max-width:58ch;
+  transform:translate3d(0,calc(var(--hero-p,0) * -18px),0);
+  will-change:transform;
+}
+.hero h1{color:#F4EFF3}
+.hero h1 span{color:#DDD2E0}
+.hero .lead{color:#E4DAE5}
+/* انزياح عمودي متدرّج للنصّين (العنوان أسرع من السطر التعريفي):
+   يستخدم خاصية translate المنفصلة حتى لا يتعارض مع حركة الظهور
+   الجانبية (transform) ولا يخضع لانتقالها */
+.hero-title{translate:0 calc(var(--hero-p,0) * -26px);will-change:translate}
+.hero .lead{translate:0 calc(var(--hero-p,0) * -14px);will-change:translate}
+/* تلميح fallback — مخفي (يظهر فقط إذا فشل تحميل سكربت ASCII) */
+.hero-ascii-fallback{display:none}
+
+/* بلا خطوط فاصلة بين الفصول: المسافة وحدها تفصل، فيبقى الورق متّصلاً
+   من أول الصفحة إلى آخرها. */
+.chapter{display:grid;grid-template-columns:.8fr 1.2fr;gap:var(--s5);padding-block:var(--s6)}
+.chapter-sticky{position:sticky;top:40px;align-self:start}
+.chapter-body{display:flex;flex-direction:column;gap:var(--s2)}
+
+/* ---------- منصة سماوي: حيث تُباع الأعمال الرسمية ----------
+   بطاقة كحلية بهوية سماوي (كحلي + أزرق #0B80FF) وشعارها الأبيض،
+   وسط ورق الموقع نفسه: لا تفصلها خطوط، بل الكتلة الداكنة وحدها. */
+.samawy{padding-block:var(--s3) var(--s6)}
+.samawy__panel{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  display:grid;
+  grid-template-columns:1.15fr .85fr;
+  align-items:center;
+  gap:clamp(28px,5vw,64px);
+  padding:clamp(30px,5vw,60px);
+  border-radius:28px;
+  color:#F4EFF3;
+  background:
+    radial-gradient(90% 130% at 100% 0%, #173a68 0%, transparent 58%),
+    radial-gradient(70% 110% at 0% 100%, #0b80ff26 0%, transparent 62%),
+    linear-gradient(155deg,#0B1E38 0%,#06101F 100%);
+  box-shadow:0 34px 70px -38px #06101fcc, inset 0 1px 0 #ffffff12;
+}
+/* علامة سماوي: ختم كبير باهت في زاوية البطاقة، لا يزاحم النص */
+.samawy__stamp{
+  position:absolute;
+  inset-inline-end:-34px;
+  inset-block-end:-38px;
+  width:clamp(140px,17vw,200px);
+  height:auto;
+  opacity:.07;
+  pointer-events:none;
+  z-index:0;
+}
+.samawy__content{position:relative;z-index:1}
+.samawy__content h2{
+  color:#F4EFF3;
+  margin:0 0 var(--s3);
+  max-width:16ch;
+}
+.samawy__content p{
+  margin:0;
+  max-width:44ch;
+  color:#C7D5E8;
+  font-size:clamp(16px,1.4vw,18px);
+  line-height:1.9;
+}
+.samawy__brand{
+  position:relative;
+  z-index:1;
+  justify-self:center;
+  align-self:center;
+}
+.samawy__logo{
+  width:clamp(170px,20vw,240px);
+  height:auto;
+  filter:drop-shadow(0 12px 30px #0b80ff3d);
+}
+.samawy__btn{
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  margin-top:var(--s4);
+  min-height:48px;
+  padding:14px 26px;
+  border-radius:14px;
+  background:#0A6AD6;
+  color:#FFFFFF;
+  font-weight:700;
+  font-size:16px;
+  box-shadow:0 14px 30px -14px #0b80ff99;
+  transition:transform var(--slow) var(--ease),background var(--slow) var(--ease),box-shadow var(--slow) var(--ease);
+}
+.samawy__btn:hover{
+  background:#0B80FF;
+  transform:translateY(-2px);
+  box-shadow:0 18px 36px -14px #0b80ffb3;
+}
+.samawy :focus-visible{outline-color:#8CC0FF}
+
+.cta{
+  padding:var(--s5);border-radius:24px;
+  /* بلا إطار: حدّه السفلي كان يقرأ كخط فوق تدرّج الفوتر */
+  background:linear-gradient(140deg,var(--accent-soft),var(--surface));
+  text-align:center;margin-block:var(--s5);
+}
+
+/* ---------- النبذة ----------
+   بعد حذف المحطات والاقتباس صارت الصفحة قسمًا واحدًا، فتملأ الشاشة
+   الأولى ويُوسَّط محتواها، ويبدأ الفوتر تحت الطيّة لا خلف شريط التنقل.
+   54px هي مساحة الهيدر الملتصق أعلى الصفحة. */
+body[data-page="bio"] main{
+  min-height:calc(100vh - 54px);
+  min-height:calc(100svh - 54px);
+  display:grid;align-content:center;
+}
+.profile{display:grid;grid-template-columns:260px 1fr;gap:var(--s4);align-items:start;padding-block:var(--s4)}
+/* توقيع الكاتب عنواناً: حدّ 18ch في h1 يقطع الاسم ويترك «عليان» وحدها في
+   سطر ثانٍ، فلا يليه شيء. نمدّه لسطر واحد، وإن ضاق العمود فالتوازن يقسّم
+   السطرين بالتساوي بدل يتيم في آخرهما. */
+.profile h1{max-width:100%;text-wrap:balance;font-size:clamp(34px,7vw,76px)}
+/* فقرة النبذة: نفس قياس السطر في .lead — نصّ بعرض العمود كامل يقارب
+   ١١٠ محارف في السطر، وهو أطول مما تحتمله القراءة. */
+.profile p{max-width:58ch}
+/* ---------- النبذة: قسم «البداية» ----------
+   عنوان قسم ثانٍ تحت التوقيع والنبذة القصيرة، يتبعه نصّ السيرة
+   في فقرات متتابعة بنفس قياس سطر النبذة وتباعد ثابت بينها. */
+.bio-story{margin-top:var(--s4)}
+.bio-story h2{
+  margin:0 0 var(--s3);
+  font-size:clamp(28px,3.6vw,42px);
+  line-height:1.3;
+}
+.bio-story__text{display:grid;gap:var(--s2)}
+.bio-story__text p{margin:0}
+.avatar{
+  aspect-ratio:1;border-radius:24px;
+  background:var(--card); /* المربع أبيض: الشعار هو محتواه */
+  display:grid;place-items:center;
+}
+/* ---------- رحلة الشعار: من الهيدر إلى صورة النبذة ----------
+   يبنيها js/logo-flight.js عند الوصول من رابط «النبذة»:
+   الشعار يبهت من الهيدر، ونسخة مطابقة تهبط إلى مركز الصورة،
+   ثم يُكشف الشعار الثابت داخل إطارها بالحجم نفسه.
+   الشعار موجود في الصفحة دائماً (لمن يفتح النبذة مباشرة)، ولا يُخفى
+   إلا لحظة الرحلة ليكون الطائر وحده ما يهبط. */
+.avatar__logo{width:54%;height:54%;object-fit:contain;pointer-events:none}
+/* الشعار الطائر: عنصر ثابت يتحرّك بالتحويل وحده (translate + scale)
+   فلا يُعاد حساب تخطيط الصفحة أثناء الرحلة. */
+.logo-flight{
+  position:fixed;left:0;top:0;z-index:120;
+  object-fit:contain;pointer-events:none;
+  transform-origin:50% 50%;
+  will-change:transform,opacity;
+  opacity:0;
+}
+.quote{font-size:clamp(22px,3vw,32px);font-weight:700;line-height:1.6;padding-block:var(--s5)}
+
+/* ---------- الأعمال ----------
+   رفّ من ثلاثة كتب في صف واحد على الشاشات الكبيرة: الكتاب المتاح أولاً،
+   ثم كتابان قادمان بغلاف داكن هادئ بلا أي خطوط داخلية — شعار الموقع
+   وحده علامةً مائية عائمة، ولمعة تمرّ عند التحويم. */
+.book-catalog{padding-block:clamp(4px,1vw,12px) var(--s5)}
+#book-catalog-title{
+  margin-bottom:clamp(12px,1.7vw,18px);
+  font-size:clamp(26px,3.2vw,36px);line-height:1.4;
+}
+.book-grid{
+  max-width:820px;margin-inline:auto;
+  grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.8vw,24px);
+}
+.book-card{
+  display:flex;flex-direction:column;gap:0;min-width:0;
+  transform-origin:center;transition:transform var(--slow) var(--ease),filter var(--slow) var(--ease);
+}
+.book-card__cover{
+  display:grid;place-items:center;overflow:hidden;
+  aspect-ratio:768 / 1225;border-radius:16px;background:#fff;
+  box-shadow:0 12px 26px -18px #302A4447;
+  transition:box-shadow var(--slow) var(--ease);
+}
+.book-card__cover img{display:block;width:100%;height:100%;object-fit:contain}
+
+/* الغلاف القادم: كتلة داكنة أنيقة بلا حدود داخلية. */
+.book-card__cover--placeholder{
+  --soon-a:#4A4264; --soon-b:#2A243E;
+  position:relative;isolation:isolate;
+  background:
+    radial-gradient(80% 54% at 50% 0%, rgb(221 210 224 / .24), transparent 68%),
+    linear-gradient(165deg, var(--soon-a) 0%, var(--soon-b) 100%);
+  color:#F4EFF3;
+  box-shadow:0 16px 32px -20px #211B38b8, inset 0 1px 0 #ffffff1f;
+}
+/* الكتاب الثاني القادم: درجة أعمق قليلاً فلا يتكرر الغلافان تماماً */
+.book-card--upcoming:nth-child(3) .book-card__cover--placeholder{
+  --soon-a:#3E3A5B; --soon-b:#221E34;
+}
+/* هالة علوية تتنفّس ببطء */
+.soon-cover__glow{
+  position:absolute;z-index:0;top:-22%;inset-inline:0;margin-inline:auto;
+  width:84%;aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(closest-side, rgb(221 210 224 / .38), rgb(221 210 224 / 0) 72%);
+  pointer-events:none;
+  animation:soonGlow 7s ease-in-out infinite alternate;
+}
+@keyframes soonGlow{
+  from{transform:translate3d(-5%,-2%,0) scale(.94);opacity:.72}
+  to{transform:translate3d(5%,3%,0) scale(1.08);opacity:1}
+}
+/* شعار الموقع (الطائر) بلون الورق عبر قناع، يطفو برقّة */
+.soon-cover__mark{
+  position:relative;z-index:1;
+  width:55%;aspect-ratio:1;
+  background:linear-gradient(155deg,#FFFFFF 0%,#DDD2E0 100%);
+  -webkit-mask:url('../assets/logo.png') center / contain no-repeat;
+  mask:url('../assets/logo.png') center / contain no-repeat;
+  filter:drop-shadow(0 12px 22px rgb(14 10 28 / .5));
+  transition:scale var(--slow) var(--ease),filter var(--slow) var(--ease);
+  animation:soonFloat 5.2s ease-in-out infinite alternate;
+}
+@keyframes soonFloat{
+  from{translate:0 4px;rotate:-2deg}
+  to{translate:0 -5px;rotate:2deg}
+}
+.soon-cover__label{
+  position:absolute;z-index:1;inset-inline:0;bottom:clamp(14px,2.6vw,22px);
+  padding-inline:10px;text-align:center;
+  font-size:clamp(15px,2.1vw,22px);font-weight:700;line-height:1.4;
+  color:#F4EFF3;text-shadow:0 2px 14px rgb(14 10 28 / .45);
+}
+/* لمعة قطرية تمرّ فوق الغلاف عند التحويم فقط */
+.soon-cover__sheen{
+  position:absolute;z-index:2;inset:-30% -45%;
+  background:linear-gradient(105deg, transparent 42%, rgb(244 239 243 / .17) 50%, transparent 58%);
+  translate:-70% 0;transition:translate 900ms var(--ease);
+  pointer-events:none;
+}
+
+/* سطر «قريبًا» أسفل الغلاف: حالة هادئة بلا شكل زر معطّل */
+.book-card__soon{
+  display:flex;align-items:center;justify-content:center;
+  min-height:44px;margin:12px 0 0;padding:10px 12px;
+  border-radius:14px;background:#EAE3EF;color:var(--accent);
+  font-weight:700;font-size:14px;line-height:1.4;text-align:center;
+  transition:background var(--slow) var(--ease),color var(--slow) var(--ease);
+}
+
+.book-card__link{
+  align-self:stretch;justify-content:center;margin-top:12px;padding:10px 12px;
+  border-radius:14px;text-align:center;text-decoration:none;
+  font-family:inherit;font-size:14px;font-weight:700;line-height:1.4;min-height:44px;
+}
+.book-card[data-reveal]:focus-within{
+  outline:2px solid var(--accent);outline-offset:4px;
+  transform:scale(1.025);filter:drop-shadow(0 12px 18px #302A4433);
+}
+.book-card__link:focus-visible{outline:none}
+
+/* ---------- شراء الكتاب ---------- */
+.book-layout{display:grid;grid-template-columns:240px 1fr;gap:var(--s5);align-items:center;padding-block:var(--s4)}
+.cover{
+  aspect-ratio:768 / 1227;margin:0;overflow:hidden;border-radius:16px;
+  box-shadow:0 22px 45px #302A4433;
+}
+.cover img{display:block;width:100%;height:100%;object-fit:cover}
+.book-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--s2)}
+.book-heading h1{margin:var(--s2) 0}
+.book-status{
+  flex:none;margin:0;padding:6px 12px;border:1px solid #E8A23A;border-radius:999px;
+  background:#FFF2DC;color:#C46A12;font-size:14px;font-weight:700;line-height:1.5;
+}
+.book-description{margin-block:var(--s3)}
+.book-description h2{margin-bottom:var(--s1);font-size:clamp(22px,3vw,30px)}
+.book-description__details summary{display:grid;gap:var(--s1);cursor:pointer;list-style:none}
+.book-description__details summary::-webkit-details-marker{display:none}
+.book-description__preview{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+.book-description__more,.book-description__less{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.book-description__less,.book-description__details[open] .book-description__more{display:none}
+.book-description__details[open]{display:flex;flex-direction:column;gap:var(--s2)}
+.book-description__details[open] summary{order:2}
+.book-description__details[open] .book-description__preview{display:none}
+.book-description__details[open] .book-description__less{display:inline}
+.book-description__details>p{margin:0}
+.details{list-style:none;padding:0;margin:var(--s3) 0}
+/* بلا خطوط فاصلة — تنسيق الموقع كله بدونها؛ الفصل يكون بالتباعد والوزن */
+.details li{padding:10px 0}
+.book-price{display:inline-flex;align-items:baseline;gap:4px;direction:ltr}
+.book-buy{animation:book-button-pulse 2.4s ease-in-out infinite}
+.book-buy:hover,.book-buy:focus-visible{
+  animation:none;transform:translateY(-3px) scale(1.05);
+  box-shadow:0 14px 32px #59527355;
+}
+.book-buy:active{animation:none;transform:scale(.97)}
+.book-card .book-card__link:hover,.book-card .book-card__link:focus-visible,
+.book-card .book-card__link:active{
+  animation:none;transform:none;box-shadow:none;
+}
+.book-card[data-reveal]:active{transform:scale(.99)}
+@media (hover:hover) and (pointer:fine){
+  .book-card[data-reveal]:hover{
+    position:relative;z-index:1;
+    transform:scale(1.025);filter:drop-shadow(0 12px 18px #302A4433);
+  }
+  .book-card[data-reveal]:hover .book-card__cover{
+    box-shadow:0 20px 34px -20px #302A4455;
+  }
+  /* الكتابان القادمان: ارتفاع خفيف، عمق أهدأ، ولمعة تمرّ عبر الغلاف */
+  .book-card--upcoming[data-reveal]:hover{
+    transform:translateY(-5px) scale(1.015);
+    filter:drop-shadow(0 20px 28px #302A4438);
+  }
+  .book-card--upcoming[data-reveal]:hover .book-card__cover--placeholder{
+    box-shadow:0 24px 40px -20px #1D1734cc, inset 0 1px 0 #ffffff29;
+  }
+  .book-card--upcoming:hover .soon-cover__mark{
+    scale:1.07;filter:drop-shadow(0 16px 28px rgb(244 239 243 / .3));
+  }
+  .book-card--upcoming:hover .soon-cover__sheen{translate:70% 0}
+  .book-card--upcoming:hover .book-card__soon{background:#E0D6EA;color:#3F3859}
+}
+@keyframes book-button-pulse{
+  0%,100%{box-shadow:0 6px 16px #59527330,0 0 0 0 #59527326}
+  50%{box-shadow:0 12px 26px #59527345,0 0 0 8px #59527300}
+}
+
+/* ---------- التواصل ----------
+   صفحة من عمودين: القنوات المباشرة (البريد + الحسابات الرسمية) ثم نموذج
+   الرسالة. البطاقة الداكنة للبريد هي الكتلة الوحيدة الداكنة في الصفحة،
+   فتُقرأ أولاً كإجراء أساسي قبل بقية القنوات. */
+body[data-page="contact"] main{padding-block:clamp(20px,3.4vw,38px) clamp(24px,4vw,40px)}
+.contact-hero h1{margin-top:0}
+.contact-hero .lead{margin:0;text-wrap:balance}
+.contact-layout{
+  display:grid;
+  grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);
+  gap:clamp(28px,4.5vw,56px);
+  align-items:start;
+}
+.contact-direct{margin-top:clamp(26px,3.4vw,40px)}
+.contact-title{
+  margin:0 0 var(--s3);
+  font-size:clamp(21px,2.5vw,28px);
+  line-height:1.4;
+}
+
+/* البريد الإلكتروني — رابط mailto بكامل البطاقة */
+.contact-mail{
+  display:flex;align-items:center;gap:clamp(12px,1.6vw,16px);
+  padding:clamp(18px,2.2vw,24px);
+  border-radius:22px;
+  color:#F4EFF3;
+  background:
+    radial-gradient(120% 150% at 100% 0%, #59527380 0%, transparent 56%),
+    linear-gradient(160deg,#3A3353 0%,#28233C 100%);
+  box-shadow:0 26px 48px -30px #302A44dd, inset 0 1px 0 #ffffff1f;
+  -webkit-tap-highlight-color:transparent;
+  transition:transform var(--slow) var(--ease),box-shadow var(--slow) var(--ease);
+}
+.contact-mail:focus-visible{outline-color:#DDD2E0}
+.contact-mail__icon{
+  display:grid;place-items:center;flex:none;
+  width:48px;height:48px;border-radius:15px;
+  background:#F4EFF31c;color:#F4EFF3;
+  transition:background var(--slow) var(--ease);
+}
+.contact-mail__icon svg{width:24px;height:24px}
+.contact-mail__text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.contact-mail__label{font-size:13px;line-height:1.5;color:#CFC6DC}
+.contact-mail__addr{
+  font-size:clamp(15px,1.55vw,19px);font-weight:700;line-height:1.45;
+  letter-spacing:-.01em;color:#FFFFFF;overflow-wrap:anywhere;
+}
+.contact-mail__go{
+  display:grid;place-items:center;flex:none;
+  width:34px;height:34px;margin-inline-start:auto;border-radius:50%;
+  background:#F4EFF314;color:#F4EFF3;
+  transition:background var(--slow) var(--ease),transform var(--slow) var(--ease);
+}
+.contact-mail__go svg{width:18px;height:18px}
+.contact-mail:active{transform:scale(.985)}
+
+/* الحسابات الرسمية: ثلاث بطاقات بيضاء بأيقونات العلامات نفسها المستخدمة في الفوتر */
+.contact-socials{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:clamp(10px,1.4vw,14px);
+  margin:clamp(12px,1.5vw,16px) 0 0;padding:0;list-style:none;
+}
+.contact-socials li{display:flex}
+.contact-social{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  flex:1;gap:3px;min-height:118px;padding:16px 8px;
+  border:1px solid var(--border);border-radius:18px;
+  background:var(--card);color:var(--text);text-align:center;
+  box-shadow:0 10px 24px #302A4412;
+  -webkit-tap-highlight-color:transparent;
+  transition:transform var(--slow) var(--ease),box-shadow var(--slow) var(--ease);
+}
+.contact-social__icon{
+  display:grid;place-items:center;
+  width:44px;height:44px;margin-bottom:6px;border-radius:14px;
+  background:linear-gradient(145deg,#F1ECF4,#E4DAE5);
+  color:var(--accent);
+  transition:background var(--slow) var(--ease),color var(--slow) var(--ease);
+}
+.contact-social__icon svg{width:20px;height:20px}
+.contact-social__name{font-size:15px;font-weight:700;line-height:1.45;color:var(--text)}
+.contact-social__handle{
+  direction:ltr;font-size:12.5px;line-height:1.5;color:var(--muted);
+  max-width:100%;overflow-wrap:anywhere;
+}
+.contact-social:active{transform:scale(.97)}
+
+.contact-official{
+  display:flex;align-items:center;gap:8px;
+  margin:clamp(12px,1.6vw,16px) 4px 0;
+  font-size:13.5px;line-height:1.6;color:var(--muted);
+}
+.contact-official svg{width:17px;height:17px;flex:none;color:var(--accent)}
+
+/* بطاقة كتابة الرسالة */
+.contact-form-card{
+  padding:clamp(20px,2.8vw,32px);
+  background:var(--card);border:1px solid var(--border);border-radius:24px;
+  box-shadow:0 26px 54px -36px #302A4473, 0 2px 8px #302A440d;
+}
+.contact-form-card .contact-title{margin-bottom:6px}
+.contact-form-card__hint{margin:0 0 var(--s3);font-size:14px;line-height:1.75;color:var(--muted)}
+.contact-form{position:relative;display:grid;gap:var(--s2)}
+.field{display:grid;gap:6px;min-width:0}
+.field label{font-size:14px;font-weight:700;line-height:1.5;color:var(--text)}
+/* الاسم والبريد في صف واحد عندما يسمح العرض، وينتقلان لعمود واحد تلقائياً */
+.field-row{
+  display:grid;gap:var(--s2);
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));
+}
+.field-row .field input{padding-inline:12px}
+.field__head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.field__count{font-size:12px;line-height:1.5;color:var(--muted);font-variant-numeric:tabular-nums}
+.field input,.field textarea{
+  width:100%;padding:13px 15px;
+  border:1px solid #CFC5DC;border-radius:13px;
+  background:#FAF7FB;color:var(--text);
+  font:inherit;font-size:16px;line-height:1.7;
+  caret-color:var(--accent);
+  transition:border-color 200ms var(--ease),background 200ms var(--ease),box-shadow 200ms var(--ease);
+}
+.field textarea{min-height:142px;resize:vertical}
+.field input::placeholder,.field textarea::placeholder{color:#6F6787;opacity:1}
+.field input:focus,.field textarea:focus{
+  outline:none;border-color:var(--accent);background:#fff;
+  box-shadow:0 0 0 3px #59527329;
+}
+.field input[aria-invalid="true"],.field textarea[aria-invalid="true"]{
+  border-color:#A23B5A;background:#FFF8FA;
+}
+.field input[aria-invalid="true"]:focus,.field textarea[aria-invalid="true"]:focus{
+  border-color:#A23B5A;box-shadow:0 0 0 3px #A23B5A24;
+}
+/* فخّ البوتات (Honeypot): مقصوص بصرياً بلا أي مساحة أو تمرير زائد */
+.hp-field{
+  position:absolute!important;top:0;left:0;
+  width:1px;height:1px;overflow:hidden;white-space:nowrap;
+  clip:rect(0 0 0 0);clip-path:inset(50%);opacity:0;pointer-events:none;
+}
+.hp-field input{position:absolute;top:0;left:0;display:block;width:1px;height:1px;margin:0;padding:0;border:0;opacity:0}
+.contact-form__submit{
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  width:100%;min-height:52px;margin-top:6px;padding:14px 22px;
+  border-radius:14px;cursor:pointer;
+  font-family:inherit;font-size:16px;font-weight:700;line-height:1.4;
+  background:var(--accent);color:var(--on-accent);
+  box-shadow:0 16px 30px -18px #595273cc;
+  -webkit-tap-highlight-color:transparent;
+}
+.contact-form__submit svg{width:19px;height:19px;flex:none;transition:transform 260ms var(--ease)}
+.contact-form__submit:not(:disabled):active{transform:scale(.985)}
+.contact-form__submit:disabled{opacity:.72;cursor:progress;transform:none;box-shadow:none}
+.contact-form__submit:disabled svg{transform:none}
+.contact-form__status{margin:0;font-size:13.5px;line-height:1.6;color:var(--accent);text-align:center;overflow-wrap:anywhere}
+.contact-form__status.is-error{color:#8A2C4A}
+.contact-form__status.is-success{color:#2E5A45}
+.contact-form__status:empty{display:none}
+
+@media (hover:hover) and (pointer:fine){
+  .contact-mail:hover{
+    transform:translateY(-3px);
+    box-shadow:0 34px 56px -30px #302A44f2, inset 0 1px 0 #ffffff26;
+  }
+  .contact-mail:hover .contact-mail__go{background:#F4EFF32b;transform:translateX(-4px)}
+  .contact-social:hover{
+    transform:translateY(-3px);
+    box-shadow:0 18px 32px -18px #302A4455;
+  }
+  .contact-social:hover .contact-social__icon{background:var(--accent);color:#F4EFF3}
+  .contact-form__submit:not(:disabled):hover{
+    background:#4B4564;transform:translateY(-2px);
+    box-shadow:0 20px 34px -18px #595273e6;
+  }
+  .contact-form__submit:not(:disabled):hover svg{transform:translate(2px,-2px)}
+}
+
+/* شاشات مكتبية قصيرة الارتفاع (مثل 1024×768): نُضيّق ارتفاع البطاقة
+   قليلاً كي يبقى زر الإرسال كاملاً فوق شريط التنقل عند فتح الصفحة */
+@media (min-width:861px) and (max-height:820px){
+  .contact-form-card{padding-block:18px}
+  .contact-form-card__hint{margin-bottom:16px}
+  .contact-form{gap:12px}
+  .field textarea{min-height:96px}
+  .contact-form__submit{min-height:48px;margin-top:2px}
+}
+
+/* عمود واحد: القنوات أولاً ثم النموذج */
+@media(max-width:860px){
+  .contact-layout{grid-template-columns:1fr;gap:clamp(26px,6vw,36px)}
+  .contact-direct{margin-top:clamp(24px,5vw,34px)}
+}
+@media(max-width:420px){
+  .contact-mail{padding:16px;gap:10px}
+  .contact-mail__icon{width:42px;height:42px;border-radius:14px}
+  .contact-mail__go{width:28px;height:28px}
+  .contact-mail__go svg{width:16px;height:16px}
+  .contact-social{min-height:108px;padding:14px 6px}
+  .contact-social__icon{width:42px;height:42px;margin-bottom:4px}
+  .contact-social__name{font-size:14.5px}
+  .contact-social__handle{font-size:12px}
+  .contact-form-card{padding:18px 16px;border-radius:20px}
+}
+@media(max-width:370px){
+  /* أضيق الشاشات: البريد يأخذ العرض كاملاً بلا سهم حتى لا ينكسر العنوان */
+  .contact-mail__go{display:none}
+}
+@media(max-width:350px){
+  .contact-mail__addr{font-size:14.5px}
+}
+
+/* ---------- ظهور الكلمات من خلف قناع (GSAP + ScrollTrigger) ----------
+   html.js يُضاف في <head>، ويُزال في app.js إذا تعذّر تحميل GSAP
+   أو كان المستخدم يفضّل تقليل الحركة — فتظهر النصوص عادية دائماً. */
+html.js .masked-reveal[data-masked-reveal]{visibility:hidden}
+html.js .masked-reveal.is-split{visibility:visible}
+.masked-reveal .word-mask{
+  display:inline-block;overflow:hidden;vertical-align:top;
+  padding-bottom:.08em; /* مساحة صغيرة لذيل الحروف العربية */
+}
+.masked-reveal .word{display:inline-block;will-change:transform}
+
+/* ---------- Animation on Scroll (من مهارة animation-on-scroll) ----------
+   نفس سلوك الصنف [animation:animationIn_0.8s_ease-out_0.1s_both]
+   بدون Tailwind — المشروع يستخدم CSS عادي.
+   حالة paused تُحقن من JS، فإذا تعذّر تشغيل JS تعمل الحركة عند التحميل
+   ويبقى المحتوى مرئياً (لا عناصر مخفية).
+   ---------------------------------------------------------------------- */
+@keyframes animationIn{
+  0%{opacity:0;transform:translateX(38px);filter:blur(6px)}
+  100%{opacity:1;transform:translateX(0);filter:blur(0)}
+}
+.animate-on-scroll{animation:animationIn 800ms ease-out 100ms both}
+
+/* حركة الظهور الجانبية — النصوص والعناصر تدخل من الجانب (RTL: من
+   اليمين) بدرجات متتالية بدل الصعود من الأسفل */
+[data-reveal]{
+  opacity:0;
+  transform:translateX(44px);
+  transition:opacity 640ms var(--ease) var(--d,0ms),transform 720ms var(--ease) var(--d,0ms);
+}
+[data-reveal].in{opacity:1;transform:none}
+
+/* ---------- الشريط السفلي ---------- */
+/* التوسيط: inset-inline:0 + width + margin-inline:auto
+   (بدون transform حتى لا يتعارض مع أنميشن الإخفاء/الظهور) */
+.bottom-nav{
+  position:fixed;bottom:calc(18px + env(safe-area-inset-bottom, 0px));inset-inline:0;
+  width:calc(100% - 40px);max-width:640px;margin-inline:auto;z-index:80;
+  display:grid;grid-template-columns:repeat(5,1fr);gap:4px;
+  padding:8px;
+  background:#302A44ee;backdrop-filter:blur(14px);
+  border:1px solid #ffffff1a;border-radius:26px;
+  box-shadow:0 18px 44px #302A4433,inset 0 1px 0 #ffffff14;
+  transition:transform var(--slow) var(--ease),opacity var(--slow) var(--ease);
+  will-change:transform;
+}
+.bottom-nav.is-hidden{
+  transform:translateY(calc(100% + 40px));
+  opacity:0;
+  pointer-events:none;
+}
+/* مقدمة الرئيسية: الكتاب ← المنارة ← مشهد الكتاب. الهيدر وشريط
+   التنقل يغيبان من أول رسم حتى نهاية آخر تصميم، ثم يعودان.
+   الصنف يضيفه سكربت <head> ويرفعه js/bookscene.js عند الخروج. */
+html.intro-home .site-head{
+  opacity:0;
+  transform:translateY(-18px);
+  pointer-events:none;
+}
+html.intro-home .bottom-nav{
+  transform:translateY(calc(100% + 40px));
+  opacity:0;
+  pointer-events:none;
+}
+.nav-item{
+  display:grid;place-items:center;gap:4px;
+  padding:10px 4px;border-radius:18px;min-height:44px; /* مربع بزوايا تتناسب مع زوايا الشريط */
+  color:var(--nav-text);font-size:13px;text-align:center;
+  font-family:'Milan Display','Space Grotesk',Cairo,sans-serif;
+  transition:background var(--slow) var(--ease),color var(--slow) var(--ease),transform var(--slow) var(--ease);
+}
+.nav-item svg{width:20px;height:20px;transition:transform var(--slow) var(--ease)}
+.nav-item:hover{color:var(--on-accent);transform:translateY(-3px)}
+.nav-item.active{background:var(--nav-active);color:var(--nav-bg);font-weight:700}
+.nav-item.active svg{transform:scale(1.1)}
+
+/*
+  حلقة التركيز على الشريط الداكن:
+  اللون --accent (#595273) على خلفية الشريط (#3d3750) يعطي 1.55:1 فقط = غير مرئية.
+  نستخدم --nav-active (#DDD2E0) لأنها تعطي تبايناً واضحاً على الداكن.
+*/
+.bottom-nav :focus-visible{outline-color:var(--nav-active)}
+
+/* أنميشن الضغط على زر التنقل */
+.nav-item.is-pressed{animation:navPress 380ms var(--ease)}
+.nav-item.is-pressed svg{animation:navIconPop 380ms var(--ease)}
+@keyframes navPress{
+  0%{transform:scale(1)}
+  35%{transform:scale(.86)}
+  100%{transform:scale(1)}
+}
+@keyframes navIconPop{
+  0%{transform:scale(1)}
+  45%{transform:scale(.82) rotate(-8deg)}
+  100%{transform:scale(1)}
+}
+
+/* نبضة الشريط مع لون الانتقال + دخوله مع الصفحة الجديدة */
+.bottom-nav.is-transitioning{animation:navCurtainPulse 900ms var(--ease)}
+@keyframes navCurtainPulse{
+  0%{box-shadow:0 18px 44px #302A4433;transform:translateY(0)}
+  35%{box-shadow:0 0 0 6px #DDD2E055,0 18px 44px #302A4455;transform:translateY(6px)}
+  100%{box-shadow:0 18px 44px #302A4433;transform:translateY(0)}
+}
+.bottom-nav.is-entering{animation:navEnter 620ms var(--ease) 80ms both}
+@keyframes navEnter{
+  from{opacity:0;transform:translateY(28px) scale(.94)}
+  to{opacity:1;transform:none}
+}
+
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+/* ---------- الفوتر ---------- */
+/* بطاقة كحلية بزوايا ناعمة داخل الصفحة الورقية: بلا مشهد نقطي ولا
+   طبقات ضباب فوقها — خلفية هادئة، ونص يبرز بظل ناعم من نفسه.
+   المسافة السفلية تحجز مكان شريط التنقل الثابت. */
+.site-foot{
+  --foot-navy:#0A1428;
+  position:relative;
+  margin:clamp(24px,3.4vw,44px) clamp(12px,2.2vw,30px) clamp(12px,2.2vw,26px);
+  padding:clamp(56px,7vw,88px) clamp(22px,4vw,48px) calc(108px + env(safe-area-inset-bottom,0px));
+  background:
+    radial-gradient(130% 100% at 50% 0%, #16294b 0%, #0d1a33 46%, var(--foot-navy) 100%);
+  color:#E4DAE5;
+  text-align:center;
+  border:1px solid rgba(244,239,243,.08);
+  border-radius:clamp(22px,2.6vw,34px);
+  box-shadow:0 34px 70px -46px rgba(10,20,40,.7), 0 2px 10px rgba(10,20,40,.12);
+  overflow:hidden;
+  isolation:isolate;
+}
+
+.site-foot__art{
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  /* المشهد النقطي (فوانيس النهر) حادّ بلا ضباب ولا تعتيم فوقه */
+  mix-blend-mode:screen;
+  opacity:.9;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 8%,#000 92%,transparent 100%);
+  mask-image:linear-gradient(90deg,transparent 0,#000 8%,#000 92%,transparent 100%);
+}
+.site-foot__ascii{
+  position:absolute;
+  left:50%;
+  transform:translateX(-50%);
+  display:block;
+  /* تلاشٍ رأسي على اللوحة نفسها — يُضبط من JS بحسب موضعها داخل الفوتر
+     (هذا احتياطي فقط لو تعطّل السكربت) */
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 140px,#000 calc(100% - 110px),transparent 100%);
+  mask-image:linear-gradient(180deg,transparent 0,#000 140px,#000 calc(100% - 110px),transparent 100%);
+}
+
+.site-foot__inner{
+  position:relative;
+  z-index:1;
+  display:grid;
+  justify-items:center;
+  max-width:1080px;
+  margin-inline:auto;
+  /* ظل ناعم من النص نفسه: يفصله عن الكحلي بلا صناديق ولا طبقات */
+  text-shadow:0 2px 16px rgba(3,8,18,.6), 0 1px 3px rgba(3,8,18,.5);
+}
+
+/* الشعار: أسود على خلفية شفافة، فيُصبغ بلون الورق عبر قناع
+   (mask) بدل صورة ثانية — يبقى حاداً على الكحلي. */
+.site-foot__logo{
+  width:clamp(84px,8vw,104px);
+  aspect-ratio:1;
+  margin-bottom:clamp(20px,3vw,28px);
+  background-color:#F4EFF3;
+  -webkit-mask:url('../assets/logo.png') center / contain no-repeat;
+  mask:url('../assets/logo.png') center / contain no-repeat;
+  filter:drop-shadow(0 12px 26px rgba(3,8,18,.55));
+}
+
+.site-foot__social{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:clamp(4px,1vw,10px);
+  margin:0 0 clamp(28px,4.2vw,40px);
+  padding:0;
+  list-style:none;
+}
+.site-foot__social a{
+  display:inline-flex;
+  padding:10px;                 /* مساحة لمس ٤٤px حول الأيقونة بلا إطار مرئي */
+  border-radius:50%;
+  color:#DDD2E0;
+  filter:drop-shadow(0 2px 10px rgba(3,8,18,.55));
+  transition:color var(--slow) var(--ease),transform var(--slow) var(--ease);
+}
+.site-foot__social a:hover{color:#F4EFF3;transform:translateY(-2px)}
+.site-foot__social svg{display:block;width:24px;height:24px}
+
+.site-foot__mail{
+  display:inline-block;
+  direction:ltr;
+  font-size:clamp(16px,1.6vw,19px);
+  line-height:1.4;
+  color:#F4EFF3;
+  transition:color var(--slow) var(--ease);
+}
+.site-foot__mail:hover{color:#FFFFFF}
+
+.site-foot__copy{
+  margin:clamp(26px,4vw,38px) 0 0;
+  color:#CFC6DC;
+  font-size:13px;
+  line-height:1.8;
+  text-shadow:0 1px 10px rgba(10,20,40,.5);
+}
+
+.site-foot :focus-visible{outline-color:var(--nav-active)}
+
+/* ---------- حبيبات المؤشر ---------- */
+/* كانفس شفافة فوق المحتوى، تحت شريط التنقل والمشاهد الكاملة.
+   لا تستقبل أي نقرة، ولا تُنشأ أصلاً على اللمس أو مع تقليل الحركة. */
+.cursor-field{
+  position:fixed;
+  inset:0;
+  z-index:60;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  opacity:0;
+  transition:opacity 500ms var(--ease);
+}
+.cursor-field.is-on{opacity:1}
+@media (hover:none),(pointer:coarse){
+  .cursor-field{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .cursor-field{display:none}
+}
+
+/* ---------- الجوال ---------- */
+@media(max-width:760px){
+  .chapter,.profile,.book-layout{grid-template-columns:1fr;gap:var(--s3)}
+  /* النبذة على الجوال: المحتوى أطول من الشاشة، فلا توسيط ولا ارتفاع أدنى
+     (التوسيط يدفعه 18px إلى الأسفل فيلتصق بشريط التنقل أكثر) */
+  body[data-page="bio"] main{min-height:0;align-content:start}
+  .cover{width:min(100%,280px);justify-self:center}
+  .chapter-sticky{position:static}
+  /* منصة سماوي: عمود واحد، الشعار أولاً فوق النص، والمحتوى موسّط */
+  .samawy__panel{grid-template-columns:1fr;gap:var(--s4);padding:clamp(28px,7vw,38px);text-align:center}
+  .samawy__brand{order:-1;justify-self:center}
+  .samawy__logo{width:clamp(150px,46vw,190px)}
+  .samawy__content h2{margin-inline:auto;max-width:none}
+  .samawy__content p{margin-inline:auto;max-width:38ch}
+  .samawy__stamp{width:130px;inset-inline-end:-34px;inset-block-end:-40px}
+  /* الجوال: شريط الهيدر يأخذ نفس عرض شريط التنقل (100% − 20px) */
+  .brand{padding:4px 12px}
+  /* الجوال: بطاقة المنارة كاملة الشاشة أيضاً */
+  .hero{
+    height:calc(var(--hero-len) * 100vh);
+    height:calc(var(--hero-len) * 100lvh);
+  }
+  .hero__pin{
+    padding:var(--s5) max(20px,6vw);
+    padding-left:calc(max(20px,6vw) + env(safe-area-inset-left,0px));
+    padding-right:calc(max(20px,6vw) + env(safe-area-inset-right,0px));
+  }
+  .nav-item span{font-size:12px}
+  .bottom-nav{
+    bottom:calc(10px + env(safe-area-inset-bottom, 0px));
+    width:calc(100% - 20px);        /* هامش 10px من كل جانب — الأركان تظهر بوضوح */
+    padding:6px;
+    border-radius:28px;             /* أقرب لانحناء أركان شاشة الجوال */
+  }
+  .nav-item{border-radius:21px}     /* 28px − 6px حشوة − 1px حد = 21px (زوايا متحدة المركز) */
+}
+
+@media(max-width:600px){
+  /* الجوال: صفّان متوازنان — الكتاب المتاح ثم الكتابان القادمان */
+  .book-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .book-card__link{font-size:12px;padding:8px 6px}
+  .book-card__soon{font-size:13px;padding:8px 6px}
+  .soon-cover__label{font-size:15px;bottom:14px}
+  .soon-cover__mark{width:58%}
+}
+
+/* شاشات صغيرة جداً (320–380px): نمنع تزاحم الأيقونات والنصوص */
+@media(max-width:380px){
+  /* الهيدر يتبع عرض الشريط السفلي نفسه في كل مقاس */
+  .site-head{padding-inline:6px}
+  .bottom-nav{width:calc(100% - 12px)}
+  .nav-item{padding:8px 2px}
+  .nav-item span{font-size:11px;line-height:1.15}
+  .nav-item svg{width:18px;height:18px}
+  .soon-cover__label{font-size:14px;bottom:12px}
+  .soon-cover__mark{width:60%}
+}
+
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto} /* التمرير الناعم نفسه حركة — يجب أن يتوقف */
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  [data-reveal]{opacity:1;transform:none}
+  html.js .masked-reveal[data-masked-reveal]{visibility:visible}
+  .masked-reveal .word{transform:none}
+  .hero-ascii{opacity:1;animation:none;transform:none!important}
+  .hero__pin::after{display:none!important}
+  .hero-art{transform:none!important}
+  .hero-inner{transform:none!important}
+  .hero-title{transform:none!important;translate:none!important}
+  .hero .lead{translate:none!important}
+  .hero-scrim{background-position:0 0!important}
+}
+
+/* شاشات أفقية قصيرة (جوال بالعرض): البطاقة تبقى ١٠٠svh بالضبط —
+   المسافة بين الكتاب والمنارة تعتمد على ذلك — فنقصر الحشو وأحجام
+   النص كي لا يتجاوز المحتوى ارتفاع الشاشة. توضع بعد قواعد الجوال
+   حتى تفوز عليها عند العرض الصغير والارتفاع الصغير معاً. */
+@media (max-height:560px) and (orientation:landscape){
+  .hero__pin{
+    padding:clamp(16px,4vh,26px) max(20px,calc((100vw - 1080px) / 2 + 20px));
+    padding-left:calc(max(20px,calc((100vw - 1080px) / 2 + 20px)) + env(safe-area-inset-left,0px));
+    padding-right:calc(max(20px,calc((100vw - 1080px) / 2 + 20px)) + env(safe-area-inset-right,0px));
+  }
+  .hero h1{
+    font-size:clamp(26px,4.8vh,38px);
+    line-height:1.18;
+    max-width:30ch;
+    margin:0 0 8px;
+  }
+  .hero .lead{
+    font-size:clamp(13px,2.1vh,15px);
+    line-height:1.55;
+    max-width:56ch;
+    margin:0;
+  }
+}
+
+/* ------------------------------------------------ الطباعة -- */
+/* الورق أبيض والحبر داكن: لا شريط داكن ولا هيرو غامق ولا عناصر مخفية،
+   ولا قصّ للبطاقات عبر الصفحات. */
+@media print{
+  :root{--bg:#fff;--surface:#fff;--text:#000;--muted:#222;--border:#bbb}
+  html{scroll-behavior:auto;scrollbar-width:auto}
+  html::-webkit-scrollbar{display:block}
+  body{background:#fff;color:#000;padding-bottom:0}
+  *,*::before,*::after{
+    animation:none!important;transition:none!important;
+    box-shadow:none!important;text-shadow:none!important;
+    -webkit-print-color-adjust:exact;print-color-adjust:exact;
+  }
+  /* إظهار كل عناصر الظهور والكلمات الواقعة خلف قناع */
+  [data-reveal],.animate-on-scroll,
+  html.js .masked-reveal[data-masked-reveal],
+  .masked-reveal .word,
+  .hero-ascii{
+    opacity:1!important;visibility:visible!important;
+    transform:none!important;filter:none!important;
+  }
+  /* الهيرو: ورق أبيض ونص داكن بدل الخلفية والستارة الغامقتين */
+  .hero{
+    background:#fff!important;color:#000!important;
+    height:auto!important;min-height:0!important;overflow:visible!important;
+    border:1px solid #bbb;border-radius:0;
+    margin-inline:0!important;
+    padding:24px;
+  }
+  .hero__pin{
+    position:static!important;height:auto!important;overflow:visible!important;
+    display:block!important;padding:0!important;
+  }
+  .hero-inner{transform:none!important}
+  .hero-title,.hero .lead{translate:none!important;transform:none!important}
+  .hero-art,.hero-scrim,.hero__pin::after,.bottom-nav,.sidebar,.site-foot,
+  .bookscene,.bookscene-overlay,.cursor-field{display:none!important}
+  .hero h1,.hero h1 span,.hero .lead{color:#000!important}
+  /* شبكتان متوازنتان بلا تمرير أفقي، والبطاقات لا تُقصّ بين الصفحات */
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .card,.book-card,.contact-form-card,.contact-social,.contact-mail,.cta{
+    break-inside:avoid;page-break-inside:avoid;
+    background:#fff!important;color:#000!important;border-color:#bbb!important;box-shadow:none!important;
+  }
+  .contact-layout{display:block}
+  .contact-direct{margin-bottom:24px}
+  .contact-mail__label,.contact-mail__addr,.contact-social__name,.contact-social__handle{color:#000!important}
+  .contact-mail__icon,.contact-mail__go,.contact-social__icon{background:#eee!important;color:#000!important}
+  /* أغلفة الكتب القادمة للطباعة: سطح فاتح وحبر داكن بلا زخارف */
+  .book-card__cover--placeholder,.book-card__soon{background:#f1eef3!important;color:#000!important}
+  .soon-cover__label{color:#000!important}
+  .soon-cover__mark{background:#444!important;filter:none!important}
+  .soon-cover__glow,.soon-cover__sheen{display:none!important}
+  .card p,.meta,.lead,p{color:#222!important}
+  h1,h2,h3{color:#000!important}
+  a{color:#000!important;text-decoration:underline!important}
+}
