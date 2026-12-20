@@ -19,7 +19,28 @@
   const isChromium =
     navigator.userAgentData?.brands?.some((b) => b.brand === 'Chromium') ?? false;
 
-  if (brand && map && displacement && isChromium) {
+  /* المحرّكات البرمجية (SwiftShader/llvmpipe) وبلا WebGL: فلتر الانكسار
+     نفسه يُحسب على المعالج، وأول رسم لخريطته كان يكلّف ثوانٍ على هذه
+     الأجهزة. الزجاج الأساسي (blur + rims) يبقى كما هو. */
+  const softwareGL = (() => {
+    if (typeof window.__softGL === 'boolean') return window.__softGL;
+    try {
+      const probe = document.createElement('canvas');
+      const gl = probe.getContext('webgl2') || probe.getContext('webgl');
+      if (!gl) return true;
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '') : '';
+      const lose = gl.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext();
+      const soft = /swiftshader|llvmpipe|software|basic render|mesa offscreen/i.test(name);
+      window.__softGL = soft;
+      return soft;
+    } catch (e) {
+      return true;
+    }
+  })();
+
+  if (brand && map && displacement && isChromium && !softwareGL) {
     /* Signed distance to a rounded rectangle with a radius per corner.
        The header is flush with the top edge (square top corners), so the
        map must follow the real CSS radii instead of one uniform value. */

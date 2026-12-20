@@ -56,10 +56,16 @@ export function play(pre, mod, opts = {}) {
   // circles or squares, text looks through a glyph atlas. The <pre> keeps
   // its prerendered text for screen readers, search and no-JS visitors.
   // (The old innerHTML-per-frame path was removed: no HTML is ever injected.)
-  const draw = mode === "text" ? withLook(mod.default(), meta.palette, look) : mod.default();
+  /* تأجيل بناء المشهد (mod.default) إلى أول إطار: كان يُبنى عند تحميل
+     الصفحة قبل أن ترى اللوحة أصلاً، فيكلّف مئات الميلي ثانية من حساب
+     الخلفية الثابتة أثناء التحميل. */
+  let drawFn = null;
+  const draw = () => (drawFn || (drawFn = mode === "text" ? withLook(mod.default(), meta.palette, look) : mod.default()));
   // Pictures in a text look: below MERGE_PX a cell is too small to read, so k x k cells
   // merge into one glyph (see restyleMerged). Same look, a fraction of the draw calls.
-  const raw = mode === "text" && meta.cell === "square" ? mod.default() : null, MERGE_PX = 5;
+  const squareText = mode === "text" && meta.cell === "square", MERGE_PX = 5;
+  let rawFn = null;
+  const getRaw = () => (rawFn || (rawFn = mod.default()));
   if (!pre._canvas) {
     pre._canvas = document.createElement("canvas");
     pre._canvas.setAttribute("aria-hidden", "true");
@@ -80,10 +86,17 @@ export function play(pre, mod, opts = {}) {
   render = (t) => {
     const now = performance.now();
     if (now - checked > 500) { checked = now; measure(); }
-    const cw = px * CELL_W, ch = cw * aspect, dpr = Math.min(2, window.devicePixelRatio || 1);
-    const k = raw && cw < MERGE_PX ? Math.ceil(MERGE_PX / cw) : 1;
-    const f = k > 1 ? restyle(raw(t), meta.palette, { ...look, merge: k }) : draw(t);
+    const cw = px * CELL_W, ch = cw * aspect, k = squareText && cw < MERGE_PX ? Math.ceil(MERGE_PX / cw) : 1;
     const W = Math.ceil(meta.cols * cw), H = Math.ceil(meta.rows * ch);
+    /* سقف كثافة البكسل: اللوحات العريضة (كالواجهة المكبّرة) كانت ترسم
+       على 3000 بكسل عرضاً في 15 إطاراً/ثانية. نسقّف العرض الفعلي للوحة
+       إلى 2000 بكسل حتى لا يستهلك الرسم أكثر مما يظهر على الشاشة. */
+    let dpr = Math.min(2, window.devicePixelRatio || 1);
+    /* الجوال: اللوحة تُعرض بعرض الشاشة (والجزء الخارج عنها مقصوص)،
+       فسقف 1400 بكسل يكفي لوضوحها ويقلّل نصف البكسلات المرسومة. */
+    const pixelCap = window.innerWidth <= 899 ? 1400 : 2000;
+    if (W * dpr > pixelCap) dpr = Math.max(pixelCap < 2000 ? 0.9 : 1, pixelCap / W);
+    const f = k > 1 ? restyle(getRaw()(t), meta.palette, { ...look, merge: k }) : draw()(t);
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       cv.style.width = W + "px"; cv.style.height = H + "px";
@@ -93,10 +106,19 @@ export function play(pre, mod, opts = {}) {
     paint(ctx, f, f.palette || meta.palette, { ...look, cw: cw * k, ch: ch * k, mode, ink: color, atlas, dpr });
     if (opts.onFrame) opts.onFrame(f, t);
   };
-  render(opts.t0 ?? 0);
-  if (reduce || meta.still) return () => {};
-  let raf = 0, visible = true, elapsed = opts.t0 ?? 0, prev = 0, stopped = false;
-  const step = 1000 / Math.min(meta.fps, opts.maxFps || 60);
+  /* في الوضع الثابت (تقليل الحركة) نرسم الإطار فوراً. أما في الوضع
+     المتحرك فلا نرسم الإطار الأول إلا حين تقترب اللوحة من الشاشة:
+     صفحة الرئيسية تحمل لوحة ASCII أسفل المقدمة، وكان رسمها الفوري
+     يكلّف المعالج إطاراً كاملاً قبل أن يراها أحد. */
+  const still = reduce || meta.still;
+  if (still) { render(opts.t0 ?? 0); return () => {}; }
+  let started = false;
+  const firstFrame = () => { if (!started) { started = true; render(opts.t0 ?? 0); } };
+  let raf = 0, visible = false, elapsed = opts.t0 ?? 0, prev = 0, stopped = false;
+  /* الجوال: خفض معدّل الإطارات إلى 10 يكفي لحركة المشهد البطيئة
+     (غيوم، شعاع منارة) ويوفّر ثلث عمل الرسم المستمر. */
+  const narrowFps = typeof window !== "undefined" && window.innerWidth <= 899 ? 10 : 60;
+  const step = 1000 / Math.min(meta.fps, opts.maxFps || narrowFps);
   // A random phase per player: a page of cards started together would otherwise all
   // redraw on the same frame (one long frame, then idle ones), which reads as stutter.
   let last = (typeof performance !== "undefined" ? performance.now() : 0) - Math.random() * step;
@@ -112,6 +134,7 @@ export function play(pre, mod, opts = {}) {
     if (stopped) return;
     raf = requestAnimationFrame(loop);
     if (!visible) { prev = now; return; }
+    if (!started) { firstFrame(); prev = now; return; }
     if (typeof window !== "undefined") {
       const y = window.scrollY;
       if (y !== lastY) { lastY = y; movedAt = now; }
@@ -123,11 +146,23 @@ export function play(pre, mod, opts = {}) {
     last = now - ((now - last) % step); // keep the phase instead of snapping to this frame
     render(elapsed);
   };
+  const startLoop = () => {
+    if (!stopped && !raf) raf = requestAnimationFrame(loop);
+  };
+  const stopLoop = () => {
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+  };
   let io;
   if (typeof IntersectionObserver !== "undefined") {
-    io = new IntersectionObserver((es) => { visible = es[0].isIntersecting; }, { rootMargin: "100px" });
+    /* لا حلقة رسم إطلاقاً وهي بعيدة عن الشاشة: توفير استيقاظ دائم لكل إطار */
+    io = new IntersectionObserver((es) => {
+      visible = es[0].isIntersecting;
+      if (visible) startLoop(); else stopLoop();
+    }, { rootMargin: "200px" });
     io.observe(pre._canvas || pre);
+  } else {
+    visible = true;
+    startLoop();
   }
-  raf = requestAnimationFrame(loop);
-  return () => { stopped = true; cancelAnimationFrame(raf); if (io) io.disconnect(); };
+  return () => { stopped = true; stopLoop(); if (io) io.disconnect(); };
 }

@@ -518,7 +518,10 @@
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       buildGrid(cell, originX);
-      drawFrame(scene(T0 + clock), cell, ctx, cssW, cssH);
+      /* لا نرسم إطار الفوتر قبل أن يقترب من الشاشة: رسمه الأول بمساره
+         الكامل كان يكلّف مئات الميلي ثانية أثناء تحميل الصفحة بينما هو
+         أسفل الطوية. أول ظهور له يرسمه من مراقب التقاطع. */
+      if (visible || reduce.matches) drawFrame(scene(T0 + clock), cell, ctx, cssW, cssH);
     }
 
     /* أثناء تمرير الصفحة نُجمّد الرسم: التمرير يبقى ناعماً، والمشهد
@@ -563,9 +566,15 @@
 
     if ('IntersectionObserver' in window) {
       var io = new IntersectionObserver(function (entries) {
+        var was = visible;
         visible = entries[0].isIntersecting;
-        if (visible) start(); else stop();
-      }, { rootMargin: '120px 0px' });
+        if (visible) {
+          /* أول ظهور: إطار فوري ثم الحلقة؛ ولوضع تقليل الحركة إطار واحد */
+          if (reduce.matches) drawFrame(scene(T0), cell, ctx, cssW, cssH);
+          else if (!was) { drawFrame(scene(T0 + clock), cell, ctx, cssW, cssH); start(); }
+          else start();
+        } else stop();
+      }, { rootMargin: '250px 0px' });
       io.observe(foot);
     } else {
       visible = true;
@@ -589,8 +598,21 @@
     if (visible) start();
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+  /* لا نُجهّز الفوتر (بناء المشهد وقراءة الأبعاد ورسم الإطار) إلا حين
+     يقترب من الشاشة: الفوتر أسفل كل الصفحات، وكان تجهيزه الفوري يكلّف
+     مئات الميلي ثانية في تحميل الصفحة بلا أن يراه أحد. */
+  var footEl = document.querySelector('.site-foot');
+  if (!footEl) return;
+  if (!('IntersectionObserver' in window)) {
+    init();
+    return;
+  }
+  var bootIO = new IntersectionObserver(function (entries, obs) {
+    if (!entries[0].isIntersecting) return;
+    obs.disconnect();
+    init();
+  }, { rootMargin: '350px 0px' });
+  bootIO.observe(footEl);
 })();
 
 

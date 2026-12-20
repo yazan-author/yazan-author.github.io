@@ -16,7 +16,7 @@
  * settings take them as attributes too: <ascii-art piece="star-milestone"
  * repo="you/your-repo" stars="250">.
  */
-import { play, withParams } from "./player.js?v=2026-12-11b";
+import { play, withParams } from "./player.js?v=2026-12-20b";
 
 // Pieces sit next to this file on ascii-magic.com (/ascii/ascii.js, /ascii/pieces/) and one
 // folder up in the npm package (runtime/ascii.js, pieces/), so self-hosting the package works too.

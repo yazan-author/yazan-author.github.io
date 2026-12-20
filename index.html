@@ -31,11 +31,11 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Person","name":"يزن جمال بن عليان","jobTitle":"كاتب أدبي","description":"الموقع الرسمي للكاتب يزن جمال بن عليان: الأعمال الأدبية، والكتاب الجديد.","url":"https://yazan-author.github.io/","image":"https://yazan-author.github.io/assets/logo.png","sameAs":["https://www.instagram.com/qvxe1/","https://www.tiktok.com/@qvxe1_","https://x.com/qvxe1_"]}
 </script>
-<link rel="stylesheet" href="/css/styles.css?v=2026-12-19k">
+<link rel="stylesheet" href="/css/styles.css?v=2026-12-20a">
 <!-- مشهد الكتاب: أنماط الانتقال الكامل بين الواجهة وأول فصل -->
-<link rel="stylesheet" href="/css/bookscene.css?v=2026-12-16u">
+<link rel="stylesheet" href="/css/bookscene.css?v=2026-12-20a">
 <!-- بطاقة «أحدث الأعمال» — غراب -->
-<link rel="stylesheet" href="/css/crow.css?v=2026-12-19b">
+<link rel="stylesheet" href="/css/crow.css?v=2026-12-20a">
 <link rel="preload" href="/assets/crow/cover.png" as="image">
 <!-- إطار الكتاب الأول — يُرسم قبل تشغيل الفيديو فلا يوجد وميض -->
 <link rel="preload" href="/assets/bookscene/book-poster.webp" as="image">
@@ -62,13 +62,34 @@ try{
      لا سلسلة طلبات إلى نطاق آخر، فتظهر اللوحة فور فتح الصفحة
      وتعمل حتى لو تعذّر الوصول إلى ascii-magic.com. modulepreload
      يجعل الوحدات الخمس تُطلب بالتوازي لا واحدة بعد الأخرى. -->
-<link rel="modulepreload" href="/assets/ascii/ascii.js?v=2026-12-19a">
-<link rel="modulepreload" href="/assets/ascii/player.js?v=2026-12-11b">
+<link rel="modulepreload" href="/assets/ascii/ascii.js?v=2026-12-20b">
+<link rel="modulepreload" href="/assets/ascii/player.js?v=2026-12-20b">
 <link rel="modulepreload" href="/assets/ascii/glyphs.js">
 <link rel="modulepreload" href="/assets/ascii/canvas.js">
 <link rel="modulepreload" href="/assets/ascii/lib/kit.js">
 <link rel="modulepreload" href="/assets/ascii/pieces/cliff-lighthouse-night.js">
-<script type="module" src="/assets/ascii/ascii.js?v=2026-12-19a"></script>
+<script type="module" src="/assets/ascii/ascii.js?v=2026-12-20b"></script>
+<!-- فحص واحد مبكر لقدرة الرسم: هل كرت الشاشة حقيقي أم محرّك برمجي
+     (SwiftShader/llvmpipe تُستخدم في المتصفحات الاختبارية والأجهزة
+     الافتراضية)؟ يُستخدم في بوّابة مشهد غراب وفي زجاج الهيدر معاً،
+     فلا يُنشأ سياق WebGL مرتين ولا تُشغَّل مؤثرات ثقيلة على المعالج. -->
+<script>
+(function(){
+  var soft = true;
+  try {
+    var probe = document.createElement('canvas');
+    var gl = probe.getContext('webgl2') || probe.getContext('webgl');
+    if (gl) {
+      var ext = gl.getExtension('WEBGL_debug_renderer_info');
+      var name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '') : '';
+      var lose = gl.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext();
+      soft = /swiftshader|llvmpipe|software|basic render|mesa offscreen/i.test(name);
+    }
+  } catch (e) {}
+  window.__softGL = soft;
+})();
+</script>
 <noscript><style>[data-reveal]{opacity:1!important;transform:none!important}.hero-art{display:none}</style></noscript>
 </head>
 <body data-page="home">
@@ -187,7 +208,8 @@ try{
   <section class="samawy" aria-labelledby="samawy-title">
     <div class="samawy__panel" data-reveal>
       <!-- علامة سماوي (الشرائط الزرقاء) كختم خلفي باهت -->
-      <img class="samawy__stamp" src="/assets/samawy-mark.png" alt="" aria-hidden="true" width="54" height="52">
+      /* صورة منصة سماوي أسفل الطوية — لا تزاحم أول رسم */
+      <img class="samawy__stamp" src="/assets/samawy-mark.png" alt="" aria-hidden="true" width="54" height="52" loading="lazy" decoding="async">
 
       <div class="samawy__content">
         <h2 class="masked-reveal" data-masked-reveal id="samawy-title">أعمالي على منصة سماوي</h2>
@@ -196,7 +218,7 @@ try{
       </div>
 
       <div class="samawy__brand">
-        <img class="samawy__logo" src="/assets/samawy-logo-light.png" alt="شعار منصة سماوي" width="145" height="53">
+        <img class="samawy__logo" src="/assets/samawy-logo-light.png" alt="شعار منصة سماوي" width="145" height="53" loading="lazy" decoding="async">
       </div>
     </div>
   </section>
@@ -211,7 +233,7 @@ try{
        بلا حافّة تسير (تحميض لا مسحة) -->
   <div class="bookscene__field" aria-hidden="true"></div>
   <figure class="bookscene__frame" data-bf-frame>
-    <img class="bookscene__poster" src="/assets/bookscene/book-poster.webp" alt="" aria-hidden="true">
+    <img class="bookscene__poster" src="/assets/bookscene/book-poster.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
     <video class="bookscene__clip" data-bf-clip muted playsinline preload="none"
            data-src="/assets/bookscene/book.mp4"
            data-src-mobile="/assets/bookscene/book-m.mp4"
@@ -273,11 +295,57 @@ try{
 <!-- حراسة لوحة ASCII — كشفها بعد أول إطار وإعادة تشغيلها عند العودة -->
 <script src="/js/hero-ascii.js"></script>
 <!-- خلفية الفوتر — مشهد فوانيس النهر، بلا أي طلب شبكة -->
-<script src="/js/footer-ascii.js?v=2026-12-11a"></script>
-<script src="/js/header-glass.js?v=2026-12-13a"></script>
+<script src="/js/footer-ascii.js?v=2026-12-20a"></script>
+<script src="/js/header-glass.js?v=2026-12-20a"></script>
 <!-- أحدث الأعمال (غراب) — مشهد ثلاثي الأبعاد في أول الصفحة.
-     يُحمَّل أخيراً كي لا يؤخّر تجهيز الهيدر والتمرير. -->
-<script src="/js/crow-showcase.js?v=2026-12-19c"></script>
+     بوابة صغيرة تفحص الجهاز أولاً:
+     · تقليل الحركة، أو غياب WebGL، أو محرّك رسم برمجي بلا كرت شاشة
+       (المتصفحات الاختبارية والأجهزة الافتراضية) ← البطاقة الثابتة
+       الجاهزة في CSS، بلا تنزيل حزمة Three.js (~550 كيلوبايت).
+     · جهاز قادر على الرسم المسرَّع ← الغلاف الثابت يظهر فوراً، ثم
+       تُحمَّل الحزمة في وقت فراغ المتصفح فلا تزاحم أول رسم للصفحة. -->
+<script>
+(function () {
+  var section = document.querySelector('[data-crow]');
+  if (!section || section.dataset.crowMounted === '1') return;
+  var root = document.documentElement;
+  function fallback(cls) {
+    section.classList.add(cls);
+    root.classList.remove('crow-boot');
+    root.classList.remove('intro-home');
+    window.__crowMounted = true;
+  }
+  try {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return fallback('is-static');
+    }
+    /* window.__softGL يُحسب مرة واحدة في <head>: true = رسم برمجي */
+    if (window.__softGL !== false) return fallback('is-fallback');
+  } catch (e) {
+    return fallback('is-fallback');
+  }
+  /* الجهاز قادر: الغلاف الثابت يظهر فوراً بدل انتظار المشهد */
+  root.classList.remove('crow-boot');
+  window.__crowLoading = true;
+  var loaded = false;
+  function load() {
+    if (loaded || window.__crowMounted) return;
+    loaded = true;
+    var s = document.createElement('script');
+    s.src = '/js/crow-showcase.js?v=2026-12-20a';
+    s.async = true;
+    s.onerror = function () {
+      window.__crowLoading = false;
+      section.classList.add('is-fallback');
+      root.classList.remove('intro-home');
+      window.__crowMounted = true;
+    };
+    document.body.appendChild(s);
+  }
+  if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 900 });
+  else setTimeout(load, 300);
+})();
+</script>
 <script>
 /* شبكة أمان: إن لم تُحمَّل حزمة المشهد (شبكة بطيئة أو مانع إضافات)
    تتحوّل البطاقة إلى نسخة ثابتة بعد ست ثوانٍ بدل مساحة تمرير فارغة.
@@ -285,7 +353,7 @@ try{
    يبقيا مخفيين إلى الأبد بسبب «مقدمة الرئيسية». */
 setTimeout(function(){
   var el = document.querySelector('[data-crow]');
-  if (el && !window.__crowMounted){
+  if (el && !window.__crowMounted && !window.__crowLoading){
     el.classList.add('is-fallback');
     document.documentElement.classList.remove('crow-boot');
   }
