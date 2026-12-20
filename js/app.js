@@ -21,7 +21,7 @@ document.querySelectorAll('.nav-item').forEach((item) => {
    تقرأها الصفحة (js/logo-flight.js) وتنقل الشعار من الهيدر إلى
    صورة النبذة. النقر في تبويب جديد لا يشغّل رحلة هذه الصفحة.
    ============================================================ */
-document.querySelectorAll('a[href$="bio.html"]').forEach((link) => {
+document.querySelectorAll('a[href$="/about/"]').forEach((link) => {
   link.addEventListener('click', (event) => {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     try {
