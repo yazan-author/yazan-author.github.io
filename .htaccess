@@ -1,0 +1,55 @@
+# ============================================================
+#  حماية الموقع — استضافة مشتركة Apache / PHP (AwardSpace)
+#  هذا الملف يُنسخ تلقائياً إلى dist/ عند npm run build:site
+# ============================================================
+
+# منع استعراض محتويات المجلدات عند غياب index
+<IfModule mod_autoindex.c>
+  Options -Indexes
+</IfModule>
+DirectoryIndex index.html index.php
+
+# صفحة 404 عربية بهوية الموقع بدل صفحة الاستضافة الافتراضية
+ErrorDocument 404 /404.html
+
+AddDefaultCharset UTF-8
+
+# ضغط النصوص (HTML/CSS/JS/الخطوط) لتسريع التحميل
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml text/javascript application/javascript application/x-javascript application/json application/xml image/svg+xml font/otf font/ttf application/font-woff application/vnd.ms-fontobject
+</IfModule>
+
+# ملاحظة: mod_expires غير مفعّل على استضافة AwardSpace؛ نضبط الكاش عبر mod_headers أدناه
+
+# ترويسات أمان أساسية + كاش المتصفح
+# الصفحات تُحدَّث فوراً، والملفات الثابتة تُحفظ محلياً (الصور والخطوط والفيديو 30 يوماً، CSS/JS أسبوعاً)
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+  # فعّل HSTS فقط بعد التأكد من عمل شهادة SSL وتوجيه HTTPS على النطاق:
+  # Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+  <FilesMatch "\.(html|htm)$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+  <FilesMatch "\.(css|js|mjs)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+  <FilesMatch "\.(png|jpe?g|webp|gif|svg|ico|woff2?|otf|ttf|mp4|webm|mp3|ogg|wav)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+</IfModule>
+
+# منع الوصول إلى الملفات المخفية والملفات غير العامة
+# (.git .env .htaccess* — ملفات النسخ الاحتياطي والسجلات والوثائق)
+<FilesMatch "(^\.|\.(env|log|ini|sh|bak|old|orig|sql|md|lock|yml|yaml|toml|json|mjs)$|~$)">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
