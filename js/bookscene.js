@@ -13,9 +13,12 @@
    كاملة في الثانية)، فلا يتسارع إظهار المشهد مع التمرير السريع.
    وهذا أيضاً ما يجعل تغيّر اللون في الخروج متّصلاً.
 
-   الفيديو يُجلب كـ Blob حتى تعمل القفزات (seek) بلا دعم
-   Range من السيرفر، ويُحمَّل قبل الوصول للمشهد بشاشة تقريباً.
-   والبوستر يبقى حتى يرسم الفيديو أول إطار حقيقي.
+   الفيديو يُحمَّل مباشرة من مصدره (Range مدعوم على GitHub Pages)
+   بدل جلبه كـ Blob: بدء أسرع، ذاكرة أقل، وقفزات أكثر ثباتاً على
+   iOS وبقية متصفحات الهواتف. يُحمَّل قبل الوصول للمشهد بمسافة
+   كافية (وعند فراغ المتصفح بعد اكتمال الصفحة)، والبوستر يبقى حتى
+   يرسم الفيديو أول إطار حقيقي. وإن تعذّر الفيديو لأي سبب يبقى
+   المشهد والنصوص والبوستر تعمل بلا توقّف.
    ============================================================ */
 (() => {
   'use strict';
@@ -33,6 +36,9 @@
   const copyEnd = overlay.querySelector('[data-bf-copy-end]');
   const heroArt = document.querySelector('.hero-art');
   const veil = overlay.querySelector('[data-bf-veil]');
+  const crowEl = document.querySelector('[data-crow]');
+  const navEl = document.querySelector('.bottom-nav');
+  const headEl = document.querySelector('.site-head');
 
   window.__booksceneMounted = true;
 
@@ -110,43 +116,77 @@
      ويتقدّم ويتراجع مع موضع الصفحة، ويستقرّ على الكتاب المفتوح
      عند نهاية المشهد. */
   let ready = false;    // البيانات جاهزة والمدة معروفة
-  let loading = false;
+  let loadStarted = false;
   let duration = 0;
-  let cur = 0;          // الزمن المعروض الآن
-  let target = 0;       // الزمن المطلوب من التمرير
-  let seeking = 0;      // معرّف حلقة التحريك
   let painted = false;
+
+  /* ---- القفز (seek) داخل الفيديو ----
+     لا ننتظر حدث seeked لبدء قفزة جديدة: بعض متصفحات الهواتف تترك
+     clip.seeking عالقاً فلا يعمل التقليب أبداً. بدل ذلك نخزّن آخر
+     زمن مطلوب، ونطبّقه على إيقاع محدود (٣٠ إطاراً/ث على اللمس و٦٠
+     على سطح المكتب)، مع إعادة محاولة قصيرة إن أُهملت القفزة. */
+  const SEEK_EPS = 0.008;
+  const coarse = window.matchMedia('(pointer: coarse)').matches;
+  const SEEK_INTERVAL = coarse ? 34 : 16;
+  const SEEK_STUCK_MS = 140;
+  let pendingTarget = 0;
+  let hasPendingSeek = false;
+  let seekRaf = 0;
+  let seekTimer = 0;
+  let verifyTimer = 0;
+  let verifyTries = 0;
+  let lastSeekAt = 0;
+  let seekStartedAt = 0;
+  let lastAppliedTarget = -1;
 
   /* ---------------------------------------------------- التحميل -- */
   function load(){
-    if (!clip || loading || ready) return;
+    if (!clip || loadStarted) return;
     const small = window.matchMedia('(max-width:760px)').matches;
     const src = (small && clip.dataset.srcMobile) || clip.dataset.src;
     if (!src) return;
 
-    loading = true;
-    fetch(src)
-      .then((res) => {
-        if (!res.ok) throw new Error(res.status);
-        return res.blob();
-      })
-      .then((blob) => {
-        clip.addEventListener('loadedmetadata', () => {
-          duration = clip.duration || 0;
-          ready = true;
-          /* إطار أول حقيقي بدل الشاشة الفارغة */
-          try { clip.currentTime = 0.001; } catch (e) {}
-          /* تشغيل مكتوم فوري ثم إيقاف: يفتح مفكّك الفيديو على iOS */
-          const play = clip.play();
-          if (play && play.then) play.then(() => clip.pause()).catch(() => {});
-          /* لو صار المشهد جاهزاً بعد أن استقرّ التمرير، نطبّق موضعه فوراً */
-          render(curP);
-        }, { once: true });
+    loadStarted = true;
 
-        clip.src = URL.createObjectURL(blob);
-        clip.load();
-      })
-      .catch(() => { loading = false; });
+    clip.addEventListener('loadedmetadata', () => {
+      const d = Number(clip.duration) || 0;
+      if (!(d > 0)) return; // مدة غير صالحة: نُبقي البوستر بلا فيديو
+      duration = d;
+      ready = true;
+      clearVerify();
+      /* إطار أول حقيقي بدل الشاشة الفارغة */
+      try { clip.currentTime = 0.001; } catch (e) {}
+      /* تشغيل مكتوم فوري ثم إيقاف: يفتح مفكّك الفيديو على iOS */
+      const play = clip.play();
+      if (play && play.then) {
+        play.then(() => { try { clip.pause(); } catch (e) {} }).catch(() => {});
+      } else {
+        try { clip.pause(); } catch (e) {}
+      }
+      /* لو صار المشهد جاهزاً بعد أن استقرّ التمرير، نطبّق موضعه فوراً */
+      if (started) render(curP);
+    }, { once: true });
+
+    clip.addEventListener('seeked', () => {
+      paint();
+      if (!ready) return;
+      const max = Math.max(0, duration - 0.001);
+      const t = pendingTarget < 0 ? 0 : pendingTarget > max ? max : pendingTarget;
+      /* تغيّر الهدف أثناء القفزة: نلحق به بدل أن نترك إطاراً قديماً */
+      if (Math.abs(t - lastAppliedTarget) > SEEK_EPS && !hasPendingSeek) {
+        queueSeek(pendingTarget);
+      }
+    });
+
+    clip.addEventListener('error', () => {
+      /* فشل الشبكة/الفكّ: يبقى البوستر والنصوص والمشهد تعمل */
+      ready = false;
+      clearVerify();
+    }, { once: true });
+
+    clip.preload = 'auto';
+    clip.src = src;
+    clip.load();
   }
 
   /* البوستر يخفت بعد أول إطار — وهو نفس الإطار، فلا يُرى الانتقال */
@@ -157,18 +197,80 @@
   }
   if (clip){
     clip.addEventListener('loadeddata', paint, { once: true });
-    clip.addEventListener('seeked', paint, { once: true });
   }
 
   /* -------------------------------------------------- نافذة الزمن -- */
-  function step(){
-    seeking = 0;
-    cur = target;
-
-    if (!clip.seeking && Math.abs(clip.currentTime - cur) > 0.008){
-      try { clip.currentTime = cur; } catch (e) {}
+  function clearVerify(){
+    if (verifyTimer) {
+      window.clearTimeout(verifyTimer);
+      verifyTimer = 0;
     }
-    /* كل تحديث تمرير يكتب الزمن المطلوب مباشرة، بلا تأخر تعنيم. */
+  }
+
+  function queueSeek(t){
+    if (Math.abs(t - pendingTarget) > 0.05) verifyTries = 0;
+    pendingTarget = t;
+    if (!ready || duration <= 0) return;
+    hasPendingSeek = true;
+    if (seekRaf || seekTimer) return;
+    const wait = SEEK_INTERVAL - (performance.now() - lastSeekAt);
+    if (wait > 6) seekTimer = window.setTimeout(runSeek, wait);
+    else seekRaf = requestAnimationFrame(runSeek);
+  }
+
+  function runSeek(){
+    seekRaf = 0;
+    if (seekTimer) {
+      window.clearTimeout(seekTimer);
+      seekTimer = 0;
+    }
+    if (!ready || !hasPendingSeek) return;
+    const max = Math.max(0, duration - 0.001);
+    const t = pendingTarget < 0 ? 0 : pendingTarget > max ? max : pendingTarget;
+    const now = performance.now();
+
+    if (clip.seeking && now - seekStartedAt < SEEK_STUCK_MS) {
+      /* قفزة سابقة لم تنتهِ بعد: نعاود بعد قليل بدل التكديس */
+      seekTimer = window.setTimeout(runSeek, 40);
+      return;
+    }
+
+    if (Math.abs(clip.currentTime - t) <= SEEK_EPS && !clip.seeking) {
+      hasPendingSeek = false;
+      return;
+    }
+
+    lastSeekAt = now;
+    seekStartedAt = now;
+    lastAppliedTarget = t;
+    hasPendingSeek = false;
+    try { clip.currentTime = t; } catch (e) {}
+    clearVerify();
+    verifyTimer = window.setTimeout(verifySeek, 220);
+  }
+
+  /* بعض الهواتف تُهمل أول قفزة قبل فكّ أول إطار أو أثناء السحب
+     السريع؛ نتحقق بعد لحظة ونعيد المحاولة مرات محدودة فقط. */
+  function verifySeek(){
+    verifyTimer = 0;
+    if (!ready || document.hidden) return;
+    if (clip.seeking) {
+      /* لا نُبقي المؤقّت حياً إلى الأبد إن علقت حالة seeking */
+      if (performance.now() - seekStartedAt < 1200) {
+        verifyTimer = window.setTimeout(verifySeek, 120);
+      }
+      return;
+    }
+    if (hasPendingSeek || seekRaf || seekTimer) return;
+    const max = Math.max(0, duration - 0.001);
+    const t = pendingTarget < 0 ? 0 : pendingTarget > max ? max : pendingTarget;
+    if (Math.abs(clip.currentTime - t) > SEEK_EPS && verifyTries < 4) {
+      verifyTries += 1;
+      hasPendingSeek = true;
+      runSeek();
+    } else {
+      verifyTries = 0;
+    }
   }
 
   /* --------------------------------------------------------- القياس -- */
@@ -219,24 +321,39 @@
   }
 
   /* --------------------------------------------------------- الرسم -- */
+  /* ذاكرة صغيرة لآخر قيمة كُتبت لكل متغيّر/خاصية: في منتصف المشهد
+     تثبت معظم القيم (البقعتان صفر، والتدرّج والغسيل صفر، والنص ظاهر
+     تماماً) فلا نُعيد كتابتها ولا نُجبر المتصفح على إعادة حساب الأنماط
+     كل إطار — فرق واضح في الإطارات على الهواتف. */
+  const lastVar = Object.create(null);
+  const setVar = (name, value) => {
+    if (lastVar[name] === value) return;
+    lastVar[name] = value;
+    overlay.style.setProperty(name, value);
+  };
+  let lastCover = '';
+  let frameO = '', frameF = '', frameT = '';
+  let copyO = '', copyK = '', copyF = '';
+  let copy2O = '', copy2K = '', copy2F = '';
+
   function render(p){
-    overlay.style.setProperty('--bf-p', p.toFixed(4));
+    setVar('--bf-p', p.toFixed(4));
 
     /* الدخول: تحميض بنفسجي يتكثّف فوق المنارة وهي ما زالت في
        الشاشة — تغيّر لوني متدرّج بلا حافة تمرّ، فيختفي الانتقال
        بين التصميمين داخل اللون نفسه. */
     const ink = smooth(0, FIELD_IN, p);
-    overlay.style.setProperty('--bf-ink', ink.toFixed(3));
+    setVar('--bf-ink', ink.toFixed(3));
 
     const bloom = 0.95 * smooth(0.06, 0.18, p) * (1 - 0.5 * smooth(0.50, 0.75, p));
-    overlay.style.setProperty('--bf-bloom', bloom.toFixed(3));
+    setVar('--bf-bloom', bloom.toFixed(3));
 
     const bloom2 = 0.55 * smooth(0.10, 0.24, p) * (1 - smooth(0.46, 0.72, p));
-    overlay.style.setProperty('--bf-bloom2', bloom2.toFixed(3));
+    setVar('--bf-bloom2', bloom2.toFixed(3));
 
     /* تعتيم أثناء التقليب: يتنفّس مع الكتاب ثم ينسحب مع بدء الخروج. */
     const flip = smooth(DEEP_IN, DEEP_FULL, p) * DEEP_MAX * (1 - smooth(EXIT_OUT, EXIT_OUT + 0.02, p));
-    overlay.style.setProperty('--bf-deep', flip.toFixed(3));
+    setVar('--bf-deep', flip.toFixed(3));
 
     /* الخروج بتدرّج لوني: طبقة التدرّج (overlay::after) تنزلق عمودياً
        من البنفسجي العميق عبر اللافندر والوردي إلى الورق، فتتغيّر
@@ -244,16 +361,20 @@
        بسرعة في أول الخروج وهي لا تزال بلون الحقل، و--bf-exit تدفع
        انزلاق التدرّج حتى اكتماله. */
     const exit = smoother(EXIT_OUT, EXIT_FULL, p);
-    overlay.style.setProperty('--bf-exit', exit.toFixed(4));
-    overlay.style.setProperty('--bf-grade', smooth(EXIT_OUT, EXIT_OUT + 0.01, p).toFixed(3));
+    setVar('--bf-exit', exit.toFixed(4));
+    setVar('--bf-grade', smooth(EXIT_OUT, EXIT_OUT + 0.01, p).toFixed(3));
 
     /* غسيل الورق العلوي: يتأخّر قليلاً حتى لا يخلط الألوان في منتصف
        الخروج، ثم يوحّد المشهد على لون الصفحة تماماً قبل إخفاء الطبقة. */
-    overlay.style.setProperty('--bf-veil', smoother(PAPER_IN, PAPER_FULL, p).toFixed(4));
+    setVar('--bf-veil', smoother(PAPER_IN, PAPER_FULL, p).toFixed(4));
 
     /* مقدار تغطية المشهد للشاشة (٠..١). الهيدر الزجاجي يستخدمه
        ليغيب حين يصير المشهد مرئياً فعلاً — لا بمجرّد بدء تقدّمه. */
-    overlay.dataset.effectCover = Math.max(ink, flip).toFixed(3);
+    const cover = Math.max(ink, flip).toFixed(3);
+    if (cover !== lastCover){
+      lastCover = cover;
+      overlay.dataset.effectCover = cover;
+    }
 
     const live = p > 0.0008 && p < 0.9985;
     if (live !== isLive){
@@ -267,7 +388,6 @@
        التبديل يصير مع كل تمرير، فلا يظهر الشريط فوق مقدمة عاد
        إليها القارئ. وإذا كان الكتاب ثابتاً (بلا JS أو WebGL) فالمقدمة
        ليست شاشة كاملة: الهيدر يبقى ظاهراً فوق البطاقة. */
-    const crowEl = document.querySelector('[data-crow]');
     const crowStill =
       crowEl && (crowEl.classList.contains('is-static') || crowEl.classList.contains('is-fallback'));
     const inIntro = p < 0.9986 && !crowStill;
@@ -275,10 +395,8 @@
       introOn = inIntro;
       document.documentElement.classList.toggle('intro-home', inIntro);
       if (!inIntro) {
-        const nav = document.querySelector('.bottom-nav');
-        if (nav) nav.classList.remove('is-hidden');
-        const head = document.querySelector('.site-head');
-        if (head) head.classList.remove('is-held', 'is-away');
+        if (navEl) navEl.classList.remove('is-hidden');
+        if (headEl) headEl.classList.remove('is-held', 'is-away');
       }
     }
 
@@ -302,19 +420,27 @@
       const leave = smoother(BOOK_OUT, BOOK_GONE, p);
       const defocus = 1 - enter;
       const o = enter * (1 - leave);
-      frame.style.opacity = o.toFixed(3);
+      const oStr = o.toFixed(3);
+      if (oStr !== frameO){
+        frameO = oStr;
+        frame.style.opacity = oStr;
+      }
       /* الضباب والاتساع يُتركان عند الصفر خارج الدخول/الخروج: يوفّر
          طبقة تركيب كاملة في منتصف المشهد حيث لا يُرى أيّ منهما */
+      let f = '';
+      let t = '';
       if (o > 0.002 && (defocus > 0.004 || leave > 0.001)){
-        frame.style.filter =
-          'blur(' + (defocus * 4 + leave * 7).toFixed(2) + 'px) ' +
-          'brightness(' + (1 + defocus * 0.07 + leave * 0.12).toFixed(3) + ')';
-        frame.style.transform = leave > 0.001
-          ? 'scale(' + (1 + leave * 0.03).toFixed(4) + ')'
-          : '';
-      } else {
-        if (frame.style.filter) frame.style.filter = '';
-        if (frame.style.transform) frame.style.transform = '';
+        f = 'blur(' + (defocus * 4 + leave * 7).toFixed(2) + 'px) ' +
+            'brightness(' + (1 + defocus * 0.07 + leave * 0.12).toFixed(3) + ')';
+        if (leave > 0.001) t = 'scale(' + (1 + leave * 0.03).toFixed(4) + ')';
+      }
+      if (f !== frameF){
+        frameF = f;
+        frame.style.filter = f;
+      }
+      if (t !== frameT){
+        frameT = t;
+        frame.style.transform = t;
       }
     }
 
@@ -324,25 +450,28 @@
        معامل الإزاحة: 1 مخفي تماماً ← 0 ظاهر في مكانه. */
     if (copy){
       const o = smooth(COPY_IN, COPY_FULL, p) * (1 - smooth(COPY_OUT, COPY_GONE, p));
-      copy.style.setProperty('--bf-copy-o', o.toFixed(3));
-      copy.style.setProperty('--bf-copy-k', (1 - o).toFixed(3));
-      if (o < 0.995) copy.style.filter = 'blur(' + ((1 - o) * 1.6).toFixed(2) + 'px)';
-      else if (copy.style.filter) copy.style.filter = '';
+      const oStr = o.toFixed(3);
+      const kStr = (1 - o).toFixed(3);
+      if (oStr !== copyO){ copyO = oStr; copy.style.setProperty('--bf-copy-o', oStr); }
+      if (kStr !== copyK){ copyK = kStr; copy.style.setProperty('--bf-copy-k', kStr); }
+      const f = o < 0.995 ? 'blur(' + ((1 - o) * 1.6).toFixed(2) + 'px)' : '';
+      if (f !== copyF){ copyF = f; copy.style.filter = f; }
     }
     if (copyEnd){
       const o2 = smooth(COPY2_IN, COPY2_FULL, p) * (1 - smooth(COPY2_OUT, COPY2_GONE, p));
-      copyEnd.style.setProperty('--bf-copy-o', o2.toFixed(3));
-      copyEnd.style.setProperty('--bf-copy-k', (1 - o2).toFixed(3));
-      if (o2 < 0.995) copyEnd.style.filter = 'blur(' + ((1 - o2) * 1.6).toFixed(2) + 'px)';
-      else if (copyEnd.style.filter) copyEnd.style.filter = '';
+      const oStr = o2.toFixed(3);
+      const kStr = (1 - o2).toFixed(3);
+      if (oStr !== copy2O){ copy2O = oStr; copyEnd.style.setProperty('--bf-copy-o', oStr); }
+      if (kStr !== copy2K){ copy2K = kStr; copyEnd.style.setProperty('--bf-copy-k', kStr); }
+      const f = o2 < 0.995 ? 'blur(' + ((1 - o2) * 1.6).toFixed(2) + 'px)' : '';
+      if (f !== copy2F){ copy2F = f; copyEnd.style.filter = f; }
     }
 
     /* تقليب الصفحات: يتبع التمرير في الاتجاهين، فيبقى الزمن صحيحاً
        عند العودة للأعلى ولا يقفز الكتاب إلى إطار قديم */
     if (ready && duration > 0){
       const u = clamp01((p - SCRUB_IN) / (SCRUB_OUT - SCRUB_IN));
-      target = u * duration * 0.998;
-      if (!seeking) seeking = requestAnimationFrame(step);
+      queueSeek(u * duration * 0.998);
     }
   }
 
@@ -419,18 +548,45 @@
     }).observe(document.body);
   }
 
-  /* التحميل المسبق: شاشة قبل الوصول */
+  /* التحميل المسبق: يبدأ قبل الوصول للمشهد بمسافة كافية (١٥٠٠px
+     ≈ شاشة ونصف) حتى يجهز الفيديو قبل أول تمريرة. وعلى الشبكات
+     الجيدة نبدأ كذلك في وقت فراغ المتصفح بعد اكتمال الصفحة، فلو
+     مرّ القارئ سريعاً نحو المشهد كان جاهزاً — بلا مزاحمة أول رسم. */
+  let preloadTimer = 0;
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  const saveData = Boolean(conn && conn.saveData);
+  const slowNet = Boolean(conn && (conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g'));
+
   if ('IntersectionObserver' in window){
     const io = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         if (!entry.isIntersecting) return;
         io.disconnect();
+        if (preloadTimer) {
+          window.clearTimeout(preloadTimer);
+          preloadTimer = 0;
+        }
         load();
       });
-    }, { rootMargin: '700px 0px' });
+    }, { rootMargin: '1500px 0px' });
     io.observe(spacer);
   } else {
     load();
+  }
+
+  if (!saveData && !slowNet && !loadStarted){
+    const idleLoad = () => {
+      preloadTimer = 0;
+      if (loadStarted) return;
+      if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 2500 });
+      else load();
+    };
+    const armIdle = () => {
+      if (loadStarted || preloadTimer) return;
+      preloadTimer = window.setTimeout(idleLoad, 700);
+    };
+    if (document.readyState === 'complete') armIdle();
+    else window.addEventListener('load', armIdle, { once: true });
   }
 
   measure();
